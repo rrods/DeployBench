@@ -1,0 +1,741 @@
+# DeployBench - installazione applicazioni al primo accesso (finestra in basso a destra).
+param([switch]$Demo)   # -Demo: mostra solo l'interfaccia, senza installare nulla
+$ErrorActionPreference = "Stop"
+if ($env:USERNAME -eq "defaultuser0") { exit 0 }
+
+$Base = "C:\OSDCloud"
+$Log  = "$Base\Logs\Apps.log"
+$StudioDir = "$Base\Studio"
+$CommonPs = @("$StudioDir\Studio.Common.ps1", "$PSScriptRoot\Studio.Common.ps1") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($CommonPs) { . $CommonPs }
+if (-not (Get-Command Find-StudioRoot -ErrorAction SilentlyContinue)) { function Find-StudioRoot { $null } }
+# Testi in inglese se il progetto e' stato creato con DeployBench in inglese (T in Studio.Common.ps1); senza, italiano
+if (-not (Get-Command T -CommandType Function -ErrorAction SilentlyContinue)) { function T([string]$Text) { $Text } }
+$Desk = $null
+try { $Desk = (Get-Content "$StudioDir\Deploy.json" -Raw -Encoding UTF8 | ConvertFrom-Json).Rules.Desktop } catch {}
+function Test-Desk([string]$Name) { if (-not $Desk -or $null -eq $Desk.$Name) { return $true }; return [bool]$Desk.$Name }
+if (-not $Demo) {
+    New-Item -ItemType Directory -Force "$Base\Logs" | Out-Null
+    Start-Transcript -Path $Log -Append | Out-Null
+}
+
+$Mutex = New-Object System.Threading.Mutex($false, "Global\OSDCloudInstallApps")
+$own = try { $Mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $true }
+if (-not $own) { if (-not $Demo) { Stop-Transcript | Out-Null }; exit 0 }
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class OsdNative {
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("gdi32.dll")]  public static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+}
+"@
+[void][OsdNative]::SetProcessDPIAware()
+[System.Windows.Forms.Application]::EnableVisualStyles()
+
+$g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Dpi = $g.DpiX / 96.0; $g.Dispose()
+function S([double]$v) { [int][math]::Round($v * $Dpi) }
+function RGB($r, $gg, $b) { [System.Drawing.Color]::FromArgb($r, $gg, $b) }
+function Pump { [System.Windows.Forms.Application]::DoEvents() }
+
+$C = @{
+    Bg = (RGB 24 27 34); Card = (RGB 32 36 45); Text = [System.Drawing.Color]::White; Sub = (RGB 160 168 184)
+    Track = (RGB 52 58 70); Accent = (RGB 76 141 255); Ok = (RGB 52 199 89); Warn = (RGB 255 179 64); Err = (RGB 255 99 99)
+}
+$IconFont = "Segoe Fluent Icons"
+if (-not ((New-Object System.Drawing.Text.InstalledFontCollection).Families.Name -contains $IconFont)) { $IconFont = "Segoe MDL2 Assets" }
+$G = @{ Gear = [string][char]0xE713; Wifi = [string][char]0xE701; Check = [string][char]0xE73E; Warn = [string][char]0xE7BA; Driver = [string][char]0xE964; App = [string][char]0xE7B8 }
+
+function New-Ctl($Type, $Parent, $x, $y, $w, $h, $text) {
+    $c = New-Object $Type
+    $c.Location = New-Object System.Drawing.Point((S $x), (S $y))
+    $c.Size = New-Object System.Drawing.Size((S $w), (S $h))
+    if ($null -ne $text) { $c.Text = $text }
+    if ($Parent) { $Parent.Controls.Add($c) }
+    return $c
+}
+function New-Label($Parent, $x, $y, $w, $h, $text, $size, $color, [switch]$Bold, [string]$Family = "Segoe UI") {
+    $l = New-Ctl 'System.Windows.Forms.Label' $Parent $x $y $w $h $text
+    $style = if ($Bold) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }
+    $l.Font = New-Object System.Drawing.Font($Family, $size, $style)
+    $l.ForeColor = $color
+    $l.BackColor = [System.Drawing.Color]::Transparent
+    return $l
+}
+function New-Btn($Parent, $x, $y, $w, $h, $text, [switch]$Primary) {
+    $b = New-Ctl 'System.Windows.Forms.Button' $Parent $x $y $w $h $text
+    $b.FlatStyle = "Flat"
+    $b.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 9.5)
+    $b.Cursor = "Hand"
+    $b.ForeColor = $C.Text
+    if ($Primary) { $b.BackColor = $C.Accent; $b.FlatAppearance.BorderSize = 0 }
+    else { $b.BackColor = $C.Card; $b.FlatAppearance.BorderColor = $C.Track }
+    return $b
+}
+function Set-Round($f, $r) {
+    $f.Region = [System.Drawing.Region]::FromHrgn([OsdNative]::CreateRoundRectRgn(0, 0, $f.Width + 1, $f.Height + 1, (S $r), (S $r)))
+}
+
+# ===================== Finestra di avanzamento (in basso a destra) =====================
+$W = 420; $H = 200
+$Form = New-Object System.Windows.Forms.Form
+$Form.Text = T "Configurazione del PC"
+$Form.FormBorderStyle = "None"
+$Form.StartPosition = "Manual"
+$Form.ShowInTaskbar = $true
+$Form.TopMost = $true
+$Form.BackColor = $C.Bg
+$Form.Size = New-Object System.Drawing.Size((S $W), (S $H))
+function Set-Corner {
+    $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $Form.Location = New-Object System.Drawing.Point(($wa.Right - $Form.Width - (S 16)), ($wa.Bottom - $Form.Height - (S 16)))
+}
+Set-Corner
+Set-Round $Form 18
+$Form.Add_Paint({ param($s, $e)
+    $e.Graphics.FillRectangle((New-Object System.Drawing.SolidBrush $C.Accent), 0, 0, $s.Width, (S 3)) })
+
+$Icon     = New-Label $Form 18 20 34 34 $G.Gear 18 $C.Accent -Family $IconFont
+$Title    = New-Label $Form 58 16 300 24 (T "Configurazione del PC") 11.5 $C.Text -Bold
+$Sub      = New-Label $Form 58 40 340 20 ($env:COMPUTERNAME) 8.5 $C.Sub
+$Step     = New-Label $Form 20 76 255 24 (T "Preparazione...") 10.5 $C.Text
+$Pct      = New-Label $Form 275 76 125 24 "" 10.5 $C.Sub
+$Pct.TextAlign = "TopRight"
+$Track    = New-Ctl 'System.Windows.Forms.Panel' $Form 20 106 ($W - 40) 6 $null
+$Track.BackColor = $C.Track
+$Fill     = New-Ctl 'System.Windows.Forms.Panel' $Track 0 0 0 6 $null
+$Fill.BackColor = $C.Accent
+$Detail   = New-Label $Form 20 122 ($W - 40) 40 "" 9 $C.Sub
+$Footer   = New-Label $Form 20 ($H - 30) ($W - 40) 20 (T "Non spegnere il computer e non togliere la chiavetta.") 8 $C.Sub
+$BtnMain  = New-Btn $Form ($W - 250) ($H - 48) 120 32 (T "Riavvia ora") -Primary
+$BtnClose = New-Btn $Form ($W - 122) ($H - 48) 102 32 (T "Chiudi")
+$BtnMain.Visible = $false; $BtnClose.Visible = $false
+
+# Barra: valore 0..1, oppure indeterminata (segmento che scorre)
+$script:Indet = $false; $script:AnimX = 0
+$Anim = New-Object System.Windows.Forms.Timer
+$Anim.Interval = 25
+$Anim.Add_Tick({
+    if (-not $script:Indet) { return }
+    $seg = [int]($Track.Width * 0.28)
+    $script:AnimX += [math]::Max(2, [int]($Track.Width / 90))
+    if ($script:AnimX -gt $Track.Width) { $script:AnimX = -$seg }
+    $Fill.Width = $seg; $Fill.Left = $script:AnimX
+})
+$Anim.Start()
+function Set-Progress($v) {
+    if ($v -lt 0) { $script:Indet = $true; $Pct.Text = ""; return }
+    $script:Indet = $false
+    $v = [math]::Max([double]0, [math]::Min([double]1, [double]$v))   # [double]: con interi PowerShell 5 arrotonda (0,53 -> 1)
+    $Fill.Left = 0; $Fill.Width = [int]($Track.Width * $v)
+    $Pct.Text = (T "{0:0}% complessivo") -f ($v * 100)
+    Pump
+}
+function Set-Status([string]$StepText, [string]$DetailText, [string]$Glyph = $null, $GlyphColor = $null) {
+    $Step.Text = $StepText
+    if ($null -ne $DetailText) { $Detail.Text = $DetailText }
+    if ($Glyph) { $Icon.Text = $Glyph }
+    if ($GlyphColor) { $Icon.ForeColor = $GlyphColor }
+    Pump
+}
+function Wait-Ms([int]$ms) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt $ms) { Pump; Start-Sleep -Milliseconds 25 }
+}
+
+# ===================== Domanda: connessione a internet =====================
+function Test-Internet {
+    try { [bool](Get-NetConnectionProfile -ErrorAction Stop | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }
+    catch { $false }
+}
+function Show-InternetPrompt {
+    $DW = 480; $DH = 220
+    $D = New-Object System.Windows.Forms.Form
+    $D.Text = T "Connessione a internet"
+    $D.FormBorderStyle = "None"
+    $D.StartPosition = "CenterScreen"
+    $D.ShowInTaskbar = $true
+    $D.TopMost = $true
+    $D.BackColor = $C.Bg
+    $D.Size = New-Object System.Drawing.Size((S $DW), (S $DH))
+    Set-Round $D 18
+    $D.Add_Paint({ param($s, $e) $e.Graphics.FillRectangle((New-Object System.Drawing.SolidBrush $C.Accent), 0, 0, $s.Width, (S 3)) })
+
+    $ic = New-Label $D 26 28 48 48 $G.Wifi 26 $C.Accent -Family $IconFont
+    $tt = New-Label $D 84 28 370 30 (T "Vuoi connetterti a internet?") 14 $C.Text -Bold
+    $tx = New-Label $D 86 66 368 90 (T ("I driver sono installati. Connettendoti adesso Windows potra' scaricare aggiornamenti e attivarsi; " +
+        "le applicazioni vengono installate comunque dalla chiavetta.")) 9.5 $C.Sub
+    $b1 = New-Btn $D ($DW - 316) ($DH - 62) 150 38 (T "Connetti") -Primary
+    $b2 = New-Btn $D ($DW - 156) ($DH - 62) 130 38 (T "Continua senza")
+    $D.AcceptButton = $b1
+
+    $st = @{ Waiting = $false; Ticks = 0 }
+    $poll = New-Object System.Windows.Forms.Timer
+    $poll.Interval = 1500
+    $poll.Add_Tick({
+        $st.Ticks++
+        if (Test-Internet) {
+            $poll.Stop()
+            $ic.Text = $G.Check; $ic.ForeColor = $C.Ok
+            $tt.Text = T "Connesso a internet"
+            $tx.Text = T "Proseguo con l'installazione delle applicazioni..."
+            $b1.Visible = $false; $b2.Visible = $false
+            $close = New-Object System.Windows.Forms.Timer
+            $close.Interval = 1500
+            $close.Add_Tick({ $this.Stop(); $D.DialogResult = "OK"; $D.Close() })
+            $close.Start()
+        }
+    })
+    $b1.Add_Click({
+        if (-not $st.Waiting) {
+            $st.Waiting = $true
+            $tt.Text = T "In attesa della connessione..."
+            $tx.Text = T "Scegli la rete Wi-Fi nel pannello in basso a destra e inserisci la password. Se usi il cavo, collegalo ora: proseguo da solo appena sei connesso."
+            $b1.Text = T "Impostazioni Wi-Fi"
+            $b2.Text = T "Salta"
+            $D.TopMost = $false
+            try { Start-Process "ms-availablenetworks:" } catch { try { Start-Process "ms-settings:network-wifi" } catch {} }
+            $poll.Start()
+        }
+        else { try { Start-Process "ms-settings:network-wifi" } catch {} }
+    })
+    $b2.Add_Click({ $poll.Stop(); $D.DialogResult = "Cancel"; $D.Close() })
+    [void]$D.ShowDialog()
+    $poll.Stop(); $poll.Dispose(); $D.Dispose()
+}
+
+# ===================== Domanda: lavoro rimasto incompleto =====================
+function Show-IncompletePrompt([string[]]$Items) {
+    $DW = 500; $DH = 290
+    $D = New-Object System.Windows.Forms.Form
+    $D.Text = T "Configurazione incompleta"
+    $D.FormBorderStyle = "None"
+    $D.StartPosition = "CenterScreen"
+    $D.ShowInTaskbar = $true
+    $D.TopMost = $true
+    $D.BackColor = $C.Bg
+    $D.Size = New-Object System.Drawing.Size((S $DW), (S $DH))
+    Set-Round $D 18
+    $D.Add_Paint({ param($s, $e) $e.Graphics.FillRectangle((New-Object System.Drawing.SolidBrush $C.Warn), 0, 0, $s.Width, (S 3)) })
+    $list = @($Items | Select-Object -First 5 | ForEach-Object { "  - $_" })
+    if ($Items.Count -gt 5) { $list += "  ... " + ((T "e altri {0}") -f ($Items.Count - 5)) }
+    [void](New-Label $D 26 28 48 48 $G.Warn 26 $C.Warn -Family $IconFont)
+    [void](New-Label $D 84 28 390 30 (T "Configurazione incompleta") 14 $C.Text -Bold)
+    [void](New-Label $D 86 66 390 150 ((T "Alcune cose non sono state completate:") + "`r`n" + ($list -join "`r`n") +
+        "`r`n`r`n" + (T "Vuoi riprovare adesso? Con No i file di installazione rimasti sul PC vengono cancellati e la domanda non comparira' piu'.")) 9.5 $C.Sub)
+    $b1 = New-Btn $D ($DW - 336) ($DH - 62) 150 38 (T "Riprova") -Primary
+    $b2 = New-Btn $D ($DW - 176) ($DH - 62) 150 38 (T "No, rimuovi tutto")
+    $D.AcceptButton = $b1
+    $b1.Add_Click({ $D.DialogResult = "OK"; $D.Close() })
+    $b2.Add_Click({ $D.DialogResult = "Cancel"; $D.Close() })
+    $r = $D.ShowDialog()
+    $D.Dispose()
+    return ($r -eq "OK")
+}
+
+# Utente standard: e' stato creato amministratore solo per il primo accesso (app e script). A fine giro (riuscito o
+# abbandonato) torna utente standard; vale dal prossimo accesso.
+function Invoke-StudioDemote {
+    if ($Demo) { return }
+    try {
+        $s = Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (-not $s.DemoteUser -or -not $s.UserName) { return }
+        $sam = if (Get-Command Get-StudioSamName -ErrorAction SilentlyContinue) { Get-StudioSamName ([string]$s.UserName) } else { [string]$s.UserName }
+        $u = Get-LocalUser -Name $sam -ErrorAction Stop
+        # Mai lasciare il PC senza amministratori: serve un altro admin attivo, oppure dominio / Entra ID
+        $joined = [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain -or ((dsregcmd.exe /status 2>$null) -match 'AzureAdJoined\s*:\s*YES')
+        $otherAdmin = $false
+        try {
+            foreach ($m in @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop)) {
+                if ($m.SID -eq $u.SID) { continue }
+                if ($m.PrincipalSource -ne 'Local') { $otherAdmin = $true; break }
+                $lu = Get-LocalUser -SID $m.SID -ErrorAction SilentlyContinue
+                if ($lu -and $lu.Enabled) { $otherAdmin = $true; break }
+            }
+        } catch { $otherAdmin = $true }   # elenco illeggibile (SID orfani): non blocco
+        if (-not $joined -and -not $otherAdmin) { Write-Host "Utente standard: $sam resta amministratore, e' l'unico amministratore attivo del PC."; $script:Failed += (T "{0} resta amministratore: nessun altro amministratore attivo sul PC") -f $sam; return }
+        try { Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $u -ErrorAction Stop } catch {}
+        Remove-LocalGroupMember -SID 'S-1-5-32-544' -Member $u -ErrorAction Stop
+        Write-Host "$sam tolto dagli amministratori (utente standard dal prossimo accesso)."
+    } catch { Write-Host "Utente standard: rimozione dagli amministratori non riuscita: $($_.Exception.Message)" }
+}
+
+# Pulizia completa: installer copiati, file del deploy, attivita' al logon
+function Remove-DeployLeftovers {
+    Remove-Item "$Base\Apps", "$Base\Selection", $StudioDir, 'C:\DeployBenchCache' -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item "$Base\Finish.ps1", "$Base\Finish.done", "$Base\InternetAsked", $StateFile -Force -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "OSDCloud-InstallApps" -Confirm:$false -ErrorAction SilentlyContinue
+    # Il resto di C:\OSDCloud (log compresi, script, Windows scaricato) si toglie alla fine, a trascrizione chiusa
+    $script:WipeBase = $true
+}
+# Fine giro con pulizia: via tutta C:\OSDCloud, log compresi (restano solo quelli copiati sulla chiavetta). Resta solo
+# Autopilot se il caricamento dell'hash e' ancora in attesa (la sua attivita' usa C:\OSDCloud\Autopilot).
+function Remove-DeployBase {
+    try {
+        $keep = [bool](Get-ScheduledTask -TaskName "OSDCloud-AutopilotUpload" -ErrorAction SilentlyContinue)
+        Unregister-ScheduledTask -TaskName "OSDCloud-Finish" -Confirm:$false -ErrorAction SilentlyContinue
+        foreach ($i in @(Get-ChildItem $Base -Force -ErrorAction SilentlyContinue)) {
+            if ($keep -and $i.Name -eq 'Autopilot') { continue }
+            Remove-Item -LiteralPath $i.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $keep) { Remove-Item -LiteralPath $Base -Recurse -Force -ErrorAction SilentlyContinue }
+        # Script del primo avvio (SetupComplete di OSDCloud e DeployBench): servono una volta sola
+        Remove-Item "$env:SystemRoot\Setup\Scripts" -Recurse -Force -ErrorAction SilentlyContinue
+    } catch {}
+}
+
+# ===================== Installazione =====================
+$Apps   = "$Base\Apps"
+$Cache  = "$Base\Selection"
+$Failed = @()
+$script:Total = 1
+# Stato fra un accesso e l'altro: cosa e' fallito e cosa e' gia' fatto (non si rifa')
+$StateFile = "$Base\Incomplete.json"
+$script:DoneKeys = @()
+$script:Abandoned = $false
+$PrevState = $null
+if (-not $Demo -and (Test-Path $StateFile)) { try { $PrevState = Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json; $script:DoneKeys = @($PrevState.Done | Where-Object { $_ }) } catch {} }
+
+function Wait-Proc($P, [int]$TimeoutMin) {
+    $null = $P.Handle   # senza, un processo velocissimo perde il codice di uscita
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $P.HasExited) {
+        Pump
+        Start-Sleep -Milliseconds 40
+        if ($sw.Elapsed.TotalMinutes -gt $TimeoutMin) {
+            # tutto l'albero: un installer figlio rimasto vivo blocca i successivi (msiexec 1618)
+            & "$env:SystemRoot\System32\taskkill.exe" /PID $P.Id /T /F 2>$null | Out-Null
+            Stop-Process -Id $P.Id -Force -ErrorAction SilentlyContinue
+            return $true
+        }
+    }
+    $P.WaitForExit()
+    return $false
+}
+
+# Stato salvato durante il giro: se si interrompe (riavvio, spegnimento, limite dell'attivita') al prossimo
+# accesso compare la richiesta di riprovare e quello gia' fatto non si rifa'. A fine giro viene sostituito o tolto.
+function Save-Progress {
+    if ($Demo) { return }
+    try { @{ Date = (Get-Date -Format s); Failed = @(@($script:Failed) + (T "Installazione interrotta prima della fine")); Done = @($script:DoneKeys | Select-Object -Unique) } | ConvertTo-Json | Set-Content $StateFile -Encoding UTF8 } catch {}
+}
+
+function Invoke-Step {
+    param(
+        [string]$Name, [string]$Check, [string]$Exec, [string]$Arguments = "",
+        [int[]]$OkCodes = @(0,3010,1641), [string]$WorkDir = "",
+        [int]$TimeoutMin = 30, [switch]$SoftTimeout
+    )
+    Write-Host "== $Name =="
+    try {
+        if (-not $Check -or -not (Test-Path $Check)) { throw ((T "File mancante: {0}") -f $Check) }
+        $Params = @{ FilePath = $Exec; PassThru = $true }
+        if ($Arguments) { $Params.ArgumentList = $Arguments }
+        if ($WorkDir)   { $Params.WorkingDirectory = $WorkDir }
+        # 1618 = un'altra installazione in corso (Windows Update, Office...): si riprova fino a 10 volte
+        for ($try = 1; $try -le 10; $try++) {
+            $P = Start-Process @Params
+            $TimedOut = Wait-Proc $P $TimeoutMin
+            if ($TimedOut -or $P.ExitCode -ne 1618 -or $try -eq 10) { break }
+            Write-Host "$Name : altra installazione in corso (1618), nuovo tentativo $($try + 1) fra 30 s"
+            Wait-Ms 30000
+        }
+        if ($TimedOut) {
+            if ($SoftTimeout) { Write-Host "$Name : tempo massimo raggiunto, proseguo." }
+            else { throw ((T "Timeout dopo {0} minuti") -f $TimeoutMin) }
+        }
+        else {
+            if ($P.ExitCode -notin $OkCodes) { throw "Exit code $($P.ExitCode)" }
+            Write-Host "$Name completato (exit code $($P.ExitCode))"
+            # 3010 / 1641 = riuscito, ma serve un riavvio per finire: lo dice il riepilogo finale
+            if ($P.ExitCode -in 3010, 1641) { $script:RebootFor += $Name }
+        }
+    }
+    catch {
+        Write-Host "ERRORE $Name : $($_.Exception.Message)"
+        $script:Failed += $Name
+    }
+}
+
+$script:DoReboot = $false
+$script:RebootFor = @()   # app che hanno chiesto un riavvio (codice 3010/1641)
+if (-not (Test-Desk 'ProgressWindow')) { $Form.Opacity = 0; $Form.ShowInTaskbar = $false }
+$Form.Show()
+Pump
+
+try {
+    if ($Demo) {
+        Set-Status (T "Completamento della configurazione") (T "Attendo la fine del primo avvio (driver, script, nome del PC)...") $G.Driver $C.Accent; Set-Progress 0; Wait-Ms 3000
+        $Form.Hide(); Show-InternetPrompt; Set-Corner; $Form.Show()
+        $names = "Brave", "Bitwarden", "FileZilla Client", "MobaXterm", "VLC"
+        for ($i = 0; $i -lt $names.Count; $i++) {
+            Set-Status ((T "Installazione di {0}") -f $names[$i]) ((T "Applicazione {0} di {1}   |   poi: {2}") -f ($i + 1), $names.Count, $(if ($i + 1 -lt $names.Count) { $names[$i + 1] } else { T "fine" })) $G.App $C.Accent
+            Set-Progress ($i / $names.Count); Wait-Ms 1200
+        }
+        Set-Progress 1
+        $Failed = @("Claude")
+        throw [System.OperationCanceledException]::new("demo")
+    }
+
+    # ---- 0. Accesso dopo un giro non riuscito: riprovare o rinunciare ----
+    if ($PrevState) {
+        $prev = @($PrevState.Failed | Where-Object { $_ })
+        if (-not $prev.Count) { $prev = @(T "operazioni non completate") }
+        Write-Host ("Giro precedente incompleto: " + ($prev -join "; "))
+        $Form.Hide()
+        $retry = Show-IncompletePrompt $prev
+        if (-not $retry) {
+            Write-Host "L'utente ha scelto di non riprovare: pulizia completa."
+            try { if ($DeployAll0 = Get-Content "$StudioDir\Deploy.json" -Raw -Encoding UTF8 | ConvertFrom-Json) { $Sel0 = Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json; if (Get-Command Write-StudioStatus -ErrorAction SilentlyContinue) { Write-StudioStatus (Find-StudioRoot) $DeployAll0 $Sel0 'Desktop' 'Incompleto, rinunciato' 'Failed' ($prev -join '; ') } } } catch {}
+            Invoke-StudioDemote
+            Remove-DeployLeftovers
+            $script:Abandoned = $true
+            throw [System.OperationCanceledException]::new("rinunciato")
+        }
+        Write-Host "Nuovo tentativo (gia' fatti: $($script:DoneKeys -join ', '))"
+        if (Test-Desk 'ProgressWindow') { Set-Corner; $Form.Show() }
+    }
+
+    Save-Progress
+
+    # ---- Barra unica per tutto il giro: unita' = primo avvio 1, copia 1, app 1 (Office 3), script 1, passi finali 1 ----
+    function Get-AppWeight($a) { if ($a -and $a.Type -eq 'office') { 3 } else { 1 } }
+    $selIds0 = @(); $cat0 = @()
+    try { $selIds0 = @((Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json).Apps | Where-Object { $_ -and $script:DoneKeys -notcontains "App:$_" }) } catch {}
+    try { $cat0 = @((Get-Content "$StudioDir\Apps.json" -Raw -Encoding UTF8 | ConvertFrom-Json).Apps) } catch {}
+    $appUnits0 = 0; foreach ($id in $selIds0) { $appUnits0 += Get-AppWeight ($cat0 | Where-Object { $_.Id -eq $id } | Select-Object -First 1) }
+    $deskUnits0 = @(Get-ChildItem "$StudioDir\Desktop" -Include *.ps1, *.cmd, *.bat -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $script:DoneKeys -notcontains "Script:$($_.Name)" }).Count
+    $script:PDone = 0
+    $script:PTotal = 1 + $(if ($appUnits0) { 1 + $appUnits0 } else { 0 }) + $deskUnits0 + 1
+    function Show-Overall([double]$Extra = 0) { Set-Progress (($script:PDone + $Extra) / [math]::Max(1, $script:PTotal)) }
+    function Add-Overall([double]$Units = 1) { $script:PDone += $Units; Show-Overall }
+
+    # ---- 1. Driver: attendo che SetupComplete (OSDCloud-Finish) abbia finito ----
+    $Done = "$Base\Finish.done"
+    Show-Overall
+    if (-not (Test-Path $Done)) {
+        Set-Status (T "Completamento della configurazione") (T "Attendo la fine del primo avvio (driver, script, nome del PC)...") $G.Driver $C.Accent
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        # Finish ha fino a 2 ore (attesa chiavetta, dati utente, driver): stesso limite qui
+        while (-not (Test-Path $Done) -and $sw.Elapsed.TotalMinutes -lt 120) {
+            $t = Get-ScheduledTask -TaskName "OSDCloud-Finish" -ErrorAction SilentlyContinue
+            if ((-not $t -or $t.State -ne 'Running') -and $sw.Elapsed.TotalSeconds -gt 90) { break }
+            Wait-Ms 1000
+        }
+        Write-Host ("Attesa driver: {0:0} s (Finish.done presente: {1})" -f $sw.Elapsed.TotalSeconds, (Test-Path $Done))
+    }
+    if (-not $Demo) {
+        if (Test-Path $Done) {
+            # Errori del primo avvio (driver, dominio, dati utente, script): finiscono nel riepilogo
+            try { $fd = Get-Content $Done -Raw | ConvertFrom-Json; foreach ($x in @($fd.Errors | Where-Object { $_ })) { $Failed += (T "Primo avvio: {0}") -f $x } } catch {}
+        } elseif (Get-ScheduledTask -TaskName "OSDCloud-Finish" -ErrorAction SilentlyContinue) {
+            # Finish non ha finito: niente pulizia (cancellerebbe file che sta ancora usando), si riprova al prossimo accesso
+            $Failed += T "Primo avvio non ancora concluso (driver, nome PC, dati utente): riprova al prossimo accesso"
+        }
+        # Unattend con password/dominio: dopo l'accesso l'OOBE e' concluso, non deve restare sul disco
+        try {
+            $s0 = Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($s0.Domain -or $s0.HasSecrets) { foreach ($u in "$env:SystemRoot\Panther\Unattend\Unattend.xml", "$env:SystemRoot\Panther\unattend.xml") { Remove-Item $u -Force -ErrorAction SilentlyContinue } }
+        } catch {}
+    }
+    Add-Overall 1
+
+    # ---- 2. Internet: chiedo solo se non c'e' gia' connessione ----
+    if ((Test-Desk 'AskInternet') -and -not (Test-Path "$Base\InternetAsked")) {
+        Set-Status (T "Connessione a internet") (T "Verifica della connessione...") $G.Wifi $C.Accent
+        if (Test-Internet) { Write-Host "Gia' connesso a internet." }
+        else {
+            $Form.Hide()
+            Show-InternetPrompt
+            Set-Corner
+            $Form.Show()
+        }
+        # Segnato solo con la connessione attiva: a un nuovo tentativo senza rete la domanda ricompare
+        $online = Test-Internet
+        if ($online) { Set-Content "$Base\InternetAsked" (Get-Date -Format s) }
+        Write-Host ("Internet: " + $(if ($online) { "connesso" } else { "non connesso" }))
+    }
+
+    # ---- 3. Applicazioni ----
+    Set-Status (T "Ricerca della chiavetta") "" $G.App $C.Accent
+    $Src = $null
+    for ($i = 1; $i -le 6 -and -not $Src; $i++) {
+        $Src = Find-StudioRoot
+        if (-not $Src) { Wait-Ms 5000 }
+    }
+    New-Item -ItemType Directory -Force $Cache | Out-Null
+    if ($Src) {
+        if (-not (Test-Path "$StudioDir\Apps.json") -and (Test-Path "$Src\OSDCloud\Config\Apps.json")) { Copy-Item "$Src\OSDCloud\Config\Apps.json" "$Cache\Apps.json" -Force }
+    }
+    if (Test-Path "$StudioDir\Selection.json") { Copy-Item "$StudioDir\Selection.json" "$Cache\DeploymentSelection.json" -Force }
+    if (Test-Path "$StudioDir\Apps.json") { Copy-Item "$StudioDir\Apps.json" "$Cache\Apps.json" -Force }
+
+    $Catalog = @()
+    if (Test-Path "$Cache\Apps.json") { $Catalog = @((Get-Content "$Cache\Apps.json" -Raw -Encoding UTF8 | ConvertFrom-Json).Apps) }
+    else { Write-Host "Catalogo applicazioni non trovato."; $Failed += T "Catalogo applicazioni non trovato" }
+
+    $SelIds = $null
+    if (Test-Path "$Cache\DeploymentSelection.json") {
+        $sj = Get-Content "$Cache\DeploymentSelection.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($sj.PSObject.Properties.Name -contains 'Apps') { $SelIds = @($sj.Apps) }
+    }
+    # Senza la selezione del wizard non si installa nulla (non tutto il catalogo)
+    if ($null -eq $SelIds) { $SelIds = @(); if (-not $Demo) { Write-Host "Selezione delle app non trovata."; $Failed += T "Selezione delle app non trovata (Selection.json)" } }
+    $Selected = @($Catalog | Where-Object { $SelIds -contains $_.Id })
+    # Ordine di installazione: prima le app con Ordine (1, 2, 3...), poi le altre nell'ordine del catalogo
+    $ix = 0; $Selected = @($Selected | ForEach-Object { [pscustomobject]@{ A = $_; K = $(if ([int]$_.Order -gt 0) { [int]$_.Order } else { 1000000 }); I = $ix++ } } | Sort-Object K, I | ForEach-Object { $_.A })
+    $Skip = @($Selected | Where-Object { $script:DoneKeys -contains "App:$($_.Id)" })
+    if ($Skip.Count) { Write-Host ("Gia' installate al giro precedente: " + (($Skip | ForEach-Object { $_.Name }) -join ", ")) }
+    $Selected = @($Selected | Where-Object { $script:DoneKeys -notcontains "App:$($_.Id)" })
+    Write-Host ("Applicazioni selezionate: " + (($Selected | ForEach-Object { $_.Name }) -join ", "))
+
+    # Totale ricalcolato con il catalogo vero (prima poteva mancare Apps.json)
+    $appUnits = 0; foreach ($a in $Selected) { $appUnits += Get-AppWeight $a }
+    $script:PTotal = $script:PDone + $(if ($Selected.Count) { 1 + $appUnits } else { 0 }) + $deskUnits0 + 1
+
+    # ---- Script personalizzati sul desktop (Config\Scripts\Desktop): in ordine alfabetico, come l'utente che ha
+    # fatto l'accesso, elevato. Condizione (salta se falsa) e momento (Deploy.json ScriptOrder): before:all,
+    # before:<Id app>, after:<Id app>; senza momento o se l'app non c'e' = dopo tutte le app.
+    $DeskScripts = @(Get-ChildItem "$StudioDir\Desktop" -Include *.ps1, *.cmd, *.bat -Recurse -File -ErrorAction SilentlyContinue | Sort-Object Name |
+        Where-Object { $script:DoneKeys -notcontains "Script:$($_.Name)" })
+    $DjC = $null
+    try {
+        $DjC = Get-Content "$StudioDir\Deploy.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        # Ordine (colonna Ordine della pagina Script): prima i numerati, poi gli altri per nome
+        if (Get-Command Get-StudioScriptSeq -ErrorAction SilentlyContinue) { $DeskScripts = @($DeskScripts | Sort-Object @{ Expression = { $n = Get-StudioScriptSeq $DjC 'Desktop' $_.Name; if ($n -gt 0) { $n } else { [int]::MaxValue } } }, Name) }
+        $SjC = Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ((Get-Command Test-StudioCondition -ErrorAction SilentlyContinue) -and $DjC.ScriptConditions) {
+            $DeskScripts = @($DeskScripts | Where-Object { $ok = Test-StudioCondition (Get-StudioScriptCondition $DjC 'Desktop' $_.Name) $SjC $_.Name; if (-not $ok) { Write-Host "Script desktop saltato (condizione falsa): $($_.Name)" }; $ok })
+        }
+    } catch {}
+    if ($Demo) { $DeskScripts = @() }
+    $script:DeskQueue = New-Object System.Collections.ArrayList
+    foreach ($s in $DeskScripts) {
+        $when = ''; if ($DjC -and $DjC.ScriptOrder) { $p = $DjC.ScriptOrder.PSObject.Properties["Desktop/$($s.Name)"]; if ($p) { $when = [string]$p.Value } }
+        # Senza momento esplicito, lo script numerato N parte prima della prima app con Ordine piu' alto di N
+        # (le app senza Ordine non contano: lo script resta dopo di loro, come prima)
+        if (-not $when -and (Get-Command Get-StudioScriptSeq -ErrorAction SilentlyContinue)) {
+            $n = Get-StudioScriptSeq $DjC 'Desktop' $s.Name
+            if ($n -gt 0) { $nx = @($Selected | Where-Object { [int]$_.Order -gt $n }) | Select-Object -First 1; if ($nx) { $when = 'before:' + $nx.Id } }
+        }
+        [void]$script:DeskQueue.Add([pscustomobject]@{ File = $s; When = $when })
+    }
+    $script:DeskTotal = $script:DeskQueue.Count; $script:DeskK = 0
+    # Script in piu' o in meno rispetto alla stima iniziale: il totale segue quelli veri
+    $script:PTotal += $script:DeskQueue.Count - $deskUnits0
+    function Invoke-DeskScripts([string]$When) {
+        $run = @($script:DeskQueue | Where-Object { $When -eq 'end' -or $_.When -eq $When })
+        foreach ($q in $run) {
+            [void]$script:DeskQueue.Remove($q); $s = $q.File; $script:DeskK++
+            Set-Status ("Script: " + $s.BaseName) ((T "Script {0} di {1}") -f $script:DeskK, $script:DeskTotal) $G.App $C.Accent
+            Show-Overall
+            Write-Host "Script desktop: $($s.FullName)$(if ($q.When) { " ($($q.When))" })"
+            try {
+                # Nascosti: -NonInteractive e stdin vuoto fanno fallire subito un Read-Host/pause invece di bloccare per sempre
+                $p = if ($s.Extension -eq '.ps1') { Start-Process powershell.exe "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$($s.FullName)`"" -WorkingDirectory $s.DirectoryName -PassThru -WindowStyle Hidden }
+                     else { Start-Process cmd.exe "/c `"`"$($s.FullName)`" < nul`"" -WorkingDirectory $s.DirectoryName -PassThru -WindowStyle Hidden }
+                if (Wait-Proc $p 60) { Write-Host "  tempo massimo (60 min) superato: script interrotto"; $script:Failed += (T "Script {0} (oltre 60 minuti)") -f $s.Name }
+                else {
+                    Write-Host "  uscita: $($p.ExitCode)"
+                    if ($p.ExitCode -ne 0) { $script:Failed += (T "Script {0} (codice {1})") -f $s.Name, $p.ExitCode } else { $script:DoneKeys += "Script:$($s.Name)" }
+                }
+            } catch { Write-Host "  errore: $_"; $script:Failed += "Script $($s.Name)" }
+            Save-Progress
+            Add-Overall 1
+        }
+    }
+
+    if ($Selected.Count -gt 0) {
+        Set-Status (T "Copia degli installer") (T "Copia dalla chiavetta al disco...") $G.App $C.Accent
+        Show-Overall
+        $ci = 0
+        foreach ($a in $Selected) {
+            $ci++
+            $Detail.Text = (T "Copia di {0} ({1} di {2})") -f $a.Name, $ci, $Selected.Count
+            Show-Overall (($ci - 1) / $Selected.Count)
+            $dst = Join-Path $Apps $a.Folder
+            if ($Src) {
+                $from = Join-Path $Src ("OSDCloud\Apps\" + $a.Folder)
+                if (Test-Path $from) {
+                    New-Item -ItemType Directory -Force $dst | Out-Null
+                    $P = Start-Process "$env:SystemRoot\System32\robocopy.exe" `
+                        -ArgumentList ('"' + $from + '" "' + $dst + '" /E /XF *.img /R:2 /W:3 /NFL /NDL /NP') -PassThru -WindowStyle Hidden
+                    $to = Wait-Proc $P 60
+                    if ($to -or $P.ExitCode -ge 8) { Write-Host "ERRORE copia $($a.Name)"; $Failed += (T "Copia {0}") -f $a.Name }
+                }
+                elseif (-not (Test-Path $dst)) { Write-Host "Cartella non trovata sulla chiavetta: $from"; $Failed += (T "Copia {0}") -f $a.Name }
+            }
+            elseif (-not (Test-Path $dst)) { Write-Host "Chiavetta non trovata e $($a.Name) non presente in locale."; $Failed += (T "Copia {0}") -f $a.Name }
+        }
+        Add-Overall 1
+
+        for ($k = 0; $k -lt $Selected.Count; $k++) {
+            $a = $Selected[$k]
+            if ($k -eq 0) { Invoke-DeskScripts 'before:all' } else { Invoke-DeskScripts ('after:' + $Selected[$k - 1].Id) }
+            Invoke-DeskScripts ('before:' + $a.Id)
+            $next = if ($k + 1 -lt $Selected.Count) { $Selected[$k + 1].Name } else { T "fine" }
+            Set-Status ((T "Installazione di {0}") -f $a.Name) ((T "Applicazione {0} di {1}   |   poi: {2}") -f ($k + 1), $Selected.Count, $next) $G.App $C.Accent
+            Show-Overall
+            if ($Failed -contains ((T "Copia {0}") -f $a.Name)) { Add-Overall (Get-AppWeight $a); continue }
+            $File = Get-Item -LiteralPath (Join-Path $Apps $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $File) { $File = Get-ChildItem (Join-Path $Apps $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1 }
+            $FP   = if ($File) { $File.FullName } else { "" }
+            $WD   = if ($File) { $File.DirectoryName } else { "" }
+            $T    = if ($a.TimeoutMin) { [int]$a.TimeoutMin } elseif ($a.Type -eq 'office') { 90 } else { 30 }
+            $FailBefore = $Failed.Count
+            switch ($a.Type) {
+                'msi' {
+                    Invoke-Step $a.Name $FP "msiexec.exe" (('/i "' + $FP + '" /qn /norestart ' + [string]$a.Args).Trim()) -WorkDir $WD -TimeoutMin $T -SoftTimeout:([bool]$a.Soft)
+                }
+                'ps1' {
+                    Invoke-Step $a.Name $FP "powershell.exe" ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $FP + '" ' + [string]$a.Args).Trim() -WorkDir $WD -TimeoutMin $T -SoftTimeout:([bool]$a.Soft)
+                }
+                'office' {
+                    $Cfg = Join-Path $Apps ($a.Folder + "\configuration.xml")
+                    Invoke-Step $a.Name $Cfg $FP ('/configure "' + $Cfg + '"') -WorkDir $WD -TimeoutMin $T
+                    if ($Failed -notcontains $a.Name) {
+                        $Word = @("$env:ProgramFiles\Microsoft Office\root\Office16\WINWORD.EXE",
+                                  "${env:ProgramFiles(x86)}\Microsoft Office\root\Office16\WINWORD.EXE")
+                        $Detail.Text = T "Verifica installazione di Office..."
+                        # Prodotti Click-to-Run installati (vale anche se configuration.xml esclude Word)
+                        $C2R = { try { [string](Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration" -ErrorAction Stop).ProductReleaseIds } catch { "" } }
+                        # setup.exe dell'ODT spesso si aggiorna da solo: rilancia una copia nuova ed esce subito con 0
+                        # mentre l'installazione continua. Finche' setup.exe o il client Click-to-Run lavorano si aspetta
+                        # (fino al tempo massimo dell'app), poi al massimo 2 minuti ancora.
+                        $OfficeBusy = { [bool](Get-Process -Name setup, OfficeC2RClient -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'setup' -or ($_.Path -and $_.Path -like "$WD*") -or ($_.Path -and $_.Path -match 'Office|ClickToRun') }) }
+                        $osw = [Diagnostics.Stopwatch]::StartNew(); $idle = [Diagnostics.Stopwatch]::StartNew()
+                        while (-not ($Word | Where-Object { Test-Path $_ }) -and -not (& $C2R) -and $osw.Elapsed.TotalMinutes -lt $T -and $idle.Elapsed.TotalMinutes -lt 2) {
+                            if (& $OfficeBusy) { $idle.Restart() }
+                            Wait-Ms 2000
+                        }
+                        Write-Host ("Office: verifica dopo {0:0} s" -f $osw.Elapsed.TotalSeconds)
+                        if (-not ($Word | Where-Object { Test-Path $_ }) -and -not (& $C2R)) {
+                            Write-Host "Office: nessun prodotto Click-to-Run installato (installazione terminata o tempo massimo raggiunto)."
+                            $Failed += (T "{0} (Office non risulta installato)") -f $a.Name
+                        }
+                    }
+                }
+                default {
+                    Invoke-Step $a.Name $FP $FP ([string]$a.Args) -WorkDir $WD -TimeoutMin $T -SoftTimeout:([bool]$a.Soft)
+                }
+            }
+            if ($Failed.Count -eq $FailBefore) { $script:DoneKeys += "App:$($a.Id)" }
+            Save-Progress
+            Add-Overall (Get-AppWeight $a)
+        }
+        Invoke-DeskScripts ('after:' + $Selected[$Selected.Count - 1].Id)
+    }
+    else {
+        Write-Host "Nessuna applicazione da installare."
+    }
+
+    # Script personalizzati sul desktop rimasti (predefinito: dopo tutte le app)
+    Invoke-DeskScripts 'end'
+
+    # Passi personalizzati della sequenza di attivita' (fase Desktop)
+    $DeployAll = $null; $SelAll = $null
+    try { $DeployAll = Get-Content "$StudioDir\Deploy.json" -Raw -Encoding UTF8 | ConvertFrom-Json; $SelAll = Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
+    if ($DeployAll -and $SelAll -and -not $Demo -and (Get-Command Invoke-StudioSteps -ErrorAction SilentlyContinue)) {
+        $deskSteps = @($DeployAll.TaskSteps | Where-Object { $_ -and $_.Enabled -and $_.Phase -eq 'Desktop' -and (-not $_.Ts -or $_.Ts -eq $SelAll.TaskSequence) })
+        if ($deskSteps.Count) {
+            Set-Status (T "Passi della sequenza") ((T "{0} passi") -f $deskSteps.Count) $G.App $C.Accent
+            try { foreach ($e in @(Invoke-StudioSteps $DeployAll $SelAll 'Desktop' (Find-StudioRoot))) { if ($e) { $Failed += (T "Passo {0}") -f $e } } } catch { $Failed += $_.Exception.Message }
+        }
+    }
+
+    if (Test-Desk 'RemoveDefaultUser0') { try {
+        $SA = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList"
+        New-Item $SA -Force | Out-Null
+        New-ItemProperty $SA -Name "defaultuser0" -Value 0 -PropertyType DWord -Force | Out-Null
+        Get-LocalUser -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^defaultuser\d+$' } | Remove-LocalUser -ErrorAction SilentlyContinue
+        Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalPath -match '\\defaultuser\d+$' } | Remove-CimInstance -ErrorAction SilentlyContinue
+    } catch {} }
+
+    if ($Failed.Count -eq 0 -and -not $Demo) {
+        if ($DeployAll -and $SelAll -and (Get-Command Write-StudioStatus -ErrorAction SilentlyContinue)) { Write-StudioStatus (Find-StudioRoot) $DeployAll $SelAll 'Desktop' 'Completato' 'Success' }
+        Invoke-StudioDemote
+        if (Test-Desk 'CleanupWhenDone') { Remove-DeployLeftovers }
+        else {
+            # Senza pulizia restano i file, ma la finestra non deve ripartire a ogni accesso
+            Remove-Item $StateFile -Force -ErrorAction SilentlyContinue
+            Unregister-ScheduledTask -TaskName "OSDCloud-InstallApps" -Confirm:$false -ErrorAction SilentlyContinue
+        }
+    }
+}
+catch [System.OperationCanceledException] { }
+catch {
+    Write-Host "ERRORE imprevisto: $($_.Exception.Message)"
+    $Failed += (T "Errore imprevisto: {0}") -f $_.Exception.Message
+}
+
+# Qualcosa e' fallito: al prossimo accesso si chiede se riprovare (solo quello che manca) o rinunciare
+if ($Failed.Count -gt 0 -and -not $Demo -and -not $script:Abandoned) {
+    try { @{ Date = (Get-Date -Format s); Failed = @($Failed); Done = @($script:DoneKeys | Select-Object -Unique) } | ConvertTo-Json | Set-Content $StateFile -Encoding UTF8 } catch { Write-Host "Stato non salvato: $_" }
+}
+if ($Failed.Count -gt 0 -and (Get-Command Write-StudioStatus -ErrorAction SilentlyContinue)) {
+    try { $dj = Get-Content "$StudioDir\Deploy.json" -Raw -Encoding UTF8 | ConvertFrom-Json; $sj2 = Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json; Write-StudioStatus (Find-StudioRoot) $dj $sj2 'Desktop' 'Completato con errori' 'Failed' ($Failed -join '; ') } catch {}
+}
+# ===================== Riepilogo finale (nella stessa finestra) =====================
+try {
+    if ($script:Abandoned) { return }
+    $PendingName = $false
+    try {
+        $a1 = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ComputerName").ComputerName
+        $a2 = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\ComputerName\ActiveComputerName").ComputerName
+        if ($a1 -and $a1 -ne $a2) { $PendingName = $true; $Sub.Text = "$a2  ->  $a1 " + (T "(dopo il riavvio)") }
+    } catch {}
+
+    $Footer.Visible = $false
+    Set-Progress 1
+    if ($Failed.Count -gt 0) {
+        Set-Status (T "Completato con errori") (((T "Non riuscito: {0}") -f ($Failed -join ", ")) + "`r`n" + ((T "Al prossimo accesso potrai riprovare o rinunciare. Log: {0}") -f $Log)) $G.Warn $C.Warn
+        $Fill.BackColor = $C.Warn
+        $Title.Text = T "Configurazione incompleta"
+    }
+    else {
+        $msg = T "Tutte le applicazioni sono installate. Puoi togliere la chiavetta."
+        if ($PendingName) { $msg = T "Applicazioni installate. Riavvia per applicare il nome del computer." }
+        if ($script:RebootFor.Count) { $msg = (T "Applicazioni installate. Riavvia per completare: {0}") -f ($script:RebootFor -join ', ') }
+        Set-Status (T "Fatto!") $msg $G.Check $C.Ok
+        $Fill.BackColor = $C.Ok
+        $Title.Text = T "PC pronto"
+    }
+    $Form.Height = S ($H + 20)
+    $BtnMain.Top = $Form.ClientSize.Height - (S 48); $BtnClose.Top = $BtnMain.Top
+    $Detail.Height = S 56
+    Set-Round $Form 18
+    Set-Corner
+    $BtnMain.Visible = $true; $BtnClose.Visible = $true
+    $script:Choice = $null
+    $BtnMain.Add_Click({ $script:Choice = 'reboot' })
+    $BtnClose.Add_Click({ $script:Choice = 'close' })
+    if (-not (Test-Desk 'ProgressWindow')) { $script:Choice = 'close' } else { [System.Media.SystemSounds]::Asterisk.Play() }
+    while (-not $script:Choice -and $Form.Visible) { Pump; Start-Sleep -Milliseconds 40 }
+    if ($script:Choice -eq 'reboot') { $script:DoReboot = $true }
+}
+finally {
+    $Anim.Stop()
+    $Form.Close()
+    if (-not $Demo) {
+        Stop-Transcript | Out-Null
+        try {
+            $Usb = Find-StudioRoot
+            if ($Usb -and (Test-StudioWritable $Usb)) {
+                $d = Join-Path $Usb ("OSDCloud\Logs\" + $env:COMPUTERNAME)
+                New-Item -ItemType Directory -Force $d | Out-Null
+                Copy-Item "$Base\Logs\*.log" $d -Force -ErrorAction SilentlyContinue
+            }
+        } catch {}
+        if ($script:WipeBase) { Remove-DeployBase }
+    }
+    $Mutex.ReleaseMutex()
+}
+if ($script:DoReboot -and -not $Demo) {
+    # Windows Update in background (Finish): aspetta che finisca prima di riavviare (max 60 minuti)
+    for ($i = 0; $i -lt 180 -and (Test-Path 'C:\OSDCloud\WindowsUpdate.running'); $i++) { Start-Sleep 20 }
+    shutdown.exe /r /t 3 /c (T "Riavvio per completare la configurazione")
+}
