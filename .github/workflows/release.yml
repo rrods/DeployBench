@@ -1,0 +1,63 @@
+# Builds the release package and publishes a GitHub release when a version tag is pushed.
+#   git tag v0.7.2 ; git push origin v0.7.2
+# The tag must match StudioVersion in src/Studio.Core.ps1.
+# Release text: .github/release-notes/<tag>.md (if missing, GitHub writes it from the commits).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version
+        shell: powershell
+        run: |
+          $ver = ([regex]::Match((Get-Content src\Studio.Core.ps1 -Raw), "StudioVersion\s*=\s*'([\d\.]+)'")).Groups[1].Value
+          if ("v$ver" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match StudioVersion $ver in src\Studio.Core.ps1" }
+          "VERSION=$ver" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Check scripts
+        shell: powershell
+        run: |
+          $bad = 0
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e)
+            if (@($e).Count) { $bad++; Write-Host "::error file=$($_.FullName)::$($e[0].Message)" }
+          }
+          if ($bad) { throw "$bad script(s) with syntax errors" }
+
+      - name: Build package
+        shell: powershell
+        run: |
+          .\tools\Build-Release.ps1 -OutDir dist
+          foreach ($f in "dist\DeployBench-$env:VERSION.zip", 'dist\IdentificaPC.exe') { if (-not (Test-Path $f)) { throw "$f was not created" } }
+
+      - name: Publish release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh writes to stderr when the release does not exist yet: that must not stop the step
+          $ErrorActionPreference = 'Continue'
+          $tag = $env:GITHUB_REF_NAME
+          $files = "dist\DeployBench-$env:VERSION.zip", 'dist\IdentificaPC.exe'
+          $notes = ".github\release-notes\$tag.md"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+            # moving a tag turns its release into a draft: publish it again
+            if ($LASTEXITCODE -eq 0) { if (Test-Path $notes) { gh release edit $tag --draft=false --notes-file $notes } else { gh release edit $tag --draft=false } }
+          } elseif (Test-Path $notes) {
+            gh release create $tag @files --title "DeployBench $env:VERSION" --notes-file $notes
+          } else {
+            gh release create $tag @files --title "DeployBench $env:VERSION" --generate-notes
+          }
+          if ($LASTEXITCODE) { throw "gh failed ($LASTEXITCODE)" }
