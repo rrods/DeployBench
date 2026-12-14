@@ -1,0 +1,1458 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DeployBench" Width="1240" Height="820" MinWidth="900" MinHeight="540"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="12"
+        Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="GroupBox">
+      <Setter Property="Margin" Value="0,0,0,12"/>
+      <Setter Property="Padding" Value="10,8,10,10"/>
+    </Style>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
+    </Style>
+    <Style x:Key="PageDesc" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,0,0,14"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="190,0,0,6"/>
+    </Style>
+    <Style x:Key="Lbl" TargetType="TextBlock">
+      <Setter Property="Width" Value="190"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Row" TargetType="DockPanel">
+      <Setter Property="Margin" Value="0,3"/>
+      <Setter Property="LastChildFill" Value="True"/>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Padding" Value="3,2"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="23"/>
+    </Style>
+    <Style TargetType="ComboBox">
+      <Setter Property="MinHeight" Value="23"/>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Padding" Value="12,3"/>
+      <Setter Property="MinWidth" Value="80"/>
+      <Setter Property="MinHeight" Value="25"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Margin" Value="0,3,14,3"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style TargetType="DataGrid">
+      <Setter Property="AutoGenerateColumns" Value="False"/>
+      <Setter Property="HeadersVisibility" Value="Column"/>
+      <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+      <Setter Property="HorizontalGridLinesBrush" Value="#E5E5E5"/>
+      <Setter Property="RowHeaderWidth" Value="0"/>
+      <Setter Property="CanUserAddRows" Value="False"/>
+      <Setter Property="SelectionMode" Value="Extended"/>
+      <Setter Property="Background" Value="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"/>
+    </Style>
+    <Style x:Key="NavHeader" TargetType="TreeViewItem">
+      <Setter Property="IsExpanded" Value="True"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Margin" Value="0,4,0,0"/>
+    </Style>
+    <Style x:Key="NavIcon" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="Foreground" Value="#2F6FB3"/>
+      <Setter Property="Margin" Value="0,0,6,0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="ActLink" TargetType="Button">
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="22,3,6,3"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#1A5DAB"/>
+    </Style>
+    <Style x:Key="TbIcon" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Margin" Value="3,1"/>
+    </Style>
+    <Style x:Key="NavItem" TargetType="TreeViewItem">
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Padding" Value="2,2"/>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <!-- Menu -->
+    <Menu DockPanel.Dock="Top" Padding="2">
+      <MenuItem Header="_File">
+        <MenuItem x:Name="MnuWizard" Header="Nuovo progetto (procedura _guidata)..."/>
+        <MenuItem x:Name="MnuNew" Header="_Nuovo progetto (vuoto)..."/>
+        <MenuItem x:Name="MnuOpen" Header="_Apri progetto..."/>
+        <MenuItem x:Name="MnuRecent" Header="Progetti _recenti"/>
+        <Separator/>
+        <MenuItem x:Name="MnuSave" Header="_Salva" InputGestureText="Ctrl+S"/>
+        <Separator/>
+        <MenuItem x:Name="MnuExportPkg" Header="Esporta progetto per un altro PC (.zip)..."/>
+        <MenuItem x:Name="MnuImportPkg" Header="Importa progetto da .zip..."/>
+        <Separator/>
+        <MenuItem x:Name="MnuBackupNow" Header="_Backup del progetto ora"/>
+        <MenuItem x:Name="MnuBackupRestore" Header="Ripristina da un backup..."/>
+        <MenuItem x:Name="MnuBackupDir" Header="Apri cartella dei backup"/>
+        <Separator/>
+        <MenuItem x:Name="MnuExit" Header="_Esci"/>
+      </MenuItem>
+      <MenuItem x:Name="MnuAction" Header="_Azione"/>
+      <MenuItem Header="_Visualizza">
+        <MenuItem x:Name="MnuViewActions" Header="Riquadro azioni" IsCheckable="True" IsChecked="True"/>
+        <MenuItem x:Name="MnuViewActivity" Header="Pannello attivita'" IsCheckable="True" IsChecked="True"/>
+        <Separator/>
+        <MenuItem x:Name="MnuViewRefresh" Header="Aggiorna" InputGestureText="F5"/>
+      </MenuItem>
+      <MenuItem Header="_Strumenti">
+        <MenuItem x:Name="MnuValidate" Header="_Verifica progetto"/>
+        <MenuItem x:Name="MnuScript" Header="Mostra _script PowerShell equivalente"/>
+        <MenuItem x:Name="MnuSync" Header="Sincronizza configurazione nel workspace"/>
+        <Separator/>
+        <MenuItem x:Name="MnuPcId" Header="Identifica questo PC (ID del modello per i driver)..."/>
+        <MenuItem x:Name="MnuOpenWs" Header="Apri cartella del workspace"/>
+        <MenuItem x:Name="MnuOpenLogs" Header="Apri cartella dei log"/>
+        <MenuItem x:Name="MnuTemplates" Header="Apri cartella dei template (ProgramData\OSDCloud)"/>
+        <Separator/>
+        <MenuItem x:Name="MnuShortcut" Header="Crea collegamenti (desktop e menu Start)"/>
+        <MenuItem x:Name="MnuE2E" Header="Prova completa in Hyper-V (script con log)..."/>
+      </MenuItem>
+      <MenuItem Header="_?">
+        <MenuItem x:Name="MnuGuide" Header="_Guida di DeployBench" InputGestureText="F1"/>
+        <MenuItem x:Name="MnuDocs" Header="Documentazione OSDCloud"/>
+        <MenuItem x:Name="MnuLang" Header="_Lingua / Language">
+          <MenuItem x:Name="MnuLangIt" Header="Italiano" IsCheckable="True"/>
+          <MenuItem x:Name="MnuLangEn" Header="English" IsCheckable="True"/>
+        </MenuItem>
+        <MenuItem x:Name="MnuAbout" Header="Informazioni su DeployBench"/>
+      </MenuItem>
+    </Menu>
+
+    <!-- Barra degli strumenti (come la console MMC del Deployment Workbench) -->
+    <ToolBarTray DockPanel.Dock="Top" IsLocked="True" Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}">
+      <ToolBar x:Name="TBar" Background="Transparent">
+        <Button x:Name="TbBack" ToolTip="Indietro" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72B;"/></Button>
+        <Button x:Name="TbFwd" ToolTip="Avanti" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72A;"/></Button>
+        <Separator/>
+        <Button x:Name="TbRefresh" ToolTip="Aggiorna (F5)" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72C;"/></Button>
+        <Button x:Name="TbSave" ToolTip="Salva" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE74E;"/></Button>
+        <Separator/>
+        <Button x:Name="TbValidate" ToolTip="Verifica progetto" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE73E;"/></Button>
+        <Button x:Name="TbSync" ToolTip="Sincronizza configurazione nel workspace" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE895;"/></Button>
+        <Button x:Name="TbBuild" ToolTip="Build completa" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE768;"/></Button>
+        <Button x:Name="TbMonitor" ToolTip="Monitoraggio" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE9D9;"/></Button>
+        <Separator/>
+        <Button x:Name="TbHelp" ToolTip="Guida di DeployBench (F1)" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE897;"/></Button>
+      </ToolBar>
+    </ToolBarTray>
+
+    <!-- Barra di stato -->
+    <StatusBar DockPanel.Dock="Bottom">
+      <StatusBarItem><TextBlock x:Name="StatusProject" Text="Nessun progetto aperto"/></StatusBarItem>
+      <Separator/>
+      <StatusBarItem><TextBlock x:Name="StatusAdmin"/></StatusBarItem>
+      <Separator/>
+      <StatusBarItem><TextBlock x:Name="StatusOSD"/></StatusBarItem>
+      <StatusBarItem HorizontalAlignment="Right"><TextBlock x:Name="StatusJob"/></StatusBarItem>
+    </StatusBar>
+
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition x:Name="LogRow" Height="170" MinHeight="28"/>
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="245" MinWidth="170"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition x:Name="ActCol" Width="210" MinWidth="0"/>
+      </Grid.ColumnDefinitions>
+
+      <!-- Riquadro azioni (come la colonna Azioni della console MMC) -->
+      <GridSplitter Grid.Row="0" Grid.Column="3" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent"/>
+      <Border x:Name="ActPane" Grid.Row="0" Grid.Column="4" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" BorderThickness="1,0,0,0">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" Background="#E6EDF6" Padding="8,5" BorderBrush="#C9D6E8" BorderThickness="0,0,0,1"><TextBlock Text="Azioni" FontWeight="SemiBold"/></Border>
+          <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ActPanel" Margin="0,2,0,8"/></ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <!-- Navigazione stile Deployment Workbench -->
+      <Border Grid.Row="0" Grid.Column="0" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" BorderThickness="0,0,1,0">
+        <TreeView x:Name="Nav" BorderThickness="0" Padding="2,6" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <TreeViewItem Style="{StaticResource NavHeader}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;"/><TextBlock Text="DeployBench"/></StackPanel></TreeViewItem.Header>
+            <TreeViewItem Tag="PgOverview" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D2;"/><TextBlock Text="Panoramica"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+
+          </TreeViewItem>
+          <TreeViewItem Style="{StaticResource NavHeader}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B7;"/><TextBlock x:Name="NavShareName" Text="Deployment share"/></StackPanel></TreeViewItem.Header>
+            <TreeViewItem Tag="PgApps" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE71D;"/><TextBlock Text="Applicazioni"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            <TreeViewItem Tag="PgOS" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F8;"/><TextBlock Text="Sistemi operativi"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            <TreeViewItem Tag="PgDrivers" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE950;"/><TextBlock Text="Driver (Out-of-Box)"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            <TreeViewItem Tag="PgTS" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8FD;"/><TextBlock Text="Sequenze di attivita'"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            <TreeViewItem Style="{StaticResource NavHeader}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B7;"/><TextBlock Text="Configurazione avanzata"/></StackPanel></TreeViewItem.Header>
+              <TreeViewItem Tag="PgProfiles" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE71C;"/><TextBlock Text="Profili di selezione"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgRules" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/><TextBlock Text="Regole e wizard"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgDomain" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE77B;"/><TextBlock Text="Dominio e dati utente"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgGUI" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7C4;"/><TextBlock Text="OSDCloud GUI"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgAutopilot" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE753;"/><TextBlock Text="Autopilot e OOBE"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgScripts" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE943;"/><TextBlock Text="Script"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgShare" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE968;"/><TextBlock Text="Deployment share e rete"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            </TreeViewItem>
+            <TreeViewItem Style="{StaticResource NavHeader}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B7;"/><TextBlock Text="Immagine di avvio"/></StackPanel></TreeViewItem.Header>
+              <TreeViewItem Tag="PgTemplate" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE7C3;"/><TextBlock Text="Template WinPE"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgWorkspace" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B7;"/><TextBlock Text="Workspace"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+              <TreeViewItem Tag="PgWinPE" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE771;"/><TextBlock Text="Personalizzazione WinPE"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            </TreeViewItem>
+            <TreeViewItem Tag="PgMedia" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE88E;"/><TextBlock Text="Supporti"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            <TreeViewItem Tag="PgTools" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE90F;"/><TextBlock Text="Strumenti avanzati"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            <TreeViewItem Tag="PgMonitor" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;"/><TextBlock Text="Monitoraggio"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+          </TreeViewItem>
+        </TreeView>
+      </Border>
+      <GridSplitter Grid.Row="0" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent"/>
+
+      <!-- Pagine -->
+      <DockPanel Grid.Row="0" Grid.Column="2">
+        <!-- barra della procedura guidata -->
+        <Border x:Name="WizardBar" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" Padding="16,8">
+          <DockPanel>
+            <TextBlock x:Name="WizardStep" VerticalAlignment="Center" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="WizBack" Content="&lt; Indietro"/>
+              <Button x:Name="WizNext" Content="Avanti &gt;" IsDefault="True"/>
+              <Button x:Name="WizCancel" Content="Esci dalla procedura" Margin="12,0,0,0"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Grid x:Name="Pages" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}">
+
+          <!-- ============ BENVENUTO ============ -->
+          <ScrollViewer x:Name="PgWelcome" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="40,32" MaxWidth="760" HorizontalAlignment="Left">
+              <TextBlock Text="DeployBench" FontSize="26"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Un progetto contiene tutto il deploy (template WinPE, Windows, driver, applicazioni, regole, script); dal progetto si genera l'ISO, da scrivere su chiavetta con Rufus o da provare in Hyper-V, senza scrivere comandi."/>
+              <GroupBox Header="Inizia">
+                <StackPanel>
+                  <Button x:Name="WelWizard" HorizontalAlignment="Left" Padding="14,8" Margin="0,4">
+                    <StackPanel>
+                      <TextBlock Text="Nuovo progetto (procedura guidata)" FontWeight="SemiBold"/>
+                      <TextBlock Text="Crea il progetto e ti guida pagina per pagina: template WinPE, Windows, driver, app, regole e, come ultimo passo, l'ISO da scrivere su chiavetta con Rufus o da usare in VM." TextWrapping="Wrap" MaxWidth="680" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                    </StackPanel>
+                  </Button>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="WelNew" Content="Nuovo progetto (vuoto)..."/>
+                    <Button x:Name="WelOpen" Content="Apri progetto..."/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox x:Name="WelPrereqBox" Header="Prerequisiti di questo PC">
+                <StackPanel>
+                  <TextBlock x:Name="WelPrereqInfo" TextWrapping="Wrap" Margin="0,2,0,6"/>
+                  <Button x:Name="WelPrereq" Content="Installa prerequisiti" HorizontalAlignment="Left"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Progetti recenti">
+                <ListBox x:Name="WelRecent" MinHeight="80" MaxHeight="220" BorderThickness="0"/>
+              </GroupBox>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Un progetto e' un workspace OSDCloud (come una deployment share di MDT) con un file studio.json. Le operazioni che modificano immagini o dischi richiedono i privilegi di amministratore, il Windows ADK con l'add-on WinPE e il modulo PowerShell OSD."/>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ PANORAMICA ============ -->
+          <ScrollViewer x:Name="PgOverview" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Panoramica"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Stato del progetto e passi successivi."/>
+              <GroupBox Header="Prerequisiti di questo PC">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource PageDesc}" Text="Componenti necessari su questo PC per creare le immagini di avvio. ADK e add-on WinPE devono essere della stessa versione."/>
+                  <DataGrid x:Name="PrGrid" IsReadOnly="True" MinHeight="120" MaxHeight="300" SelectionMode="Single">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Componente" Binding="{Binding Componente}" Width="230"/>
+                      <DataGridTextColumn Header="Stato" Binding="{Binding Stato}" Width="90"/>
+                      <DataGridTextColumn Header="Dettagli" Binding="{Binding Dettagli}" Width="*"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="PrRefresh" Content="Aggiorna"/>
+                    <Button x:Name="PrInstall" Content="Installa prerequisiti"/>
+                  </StackPanel>
+                  <TextBlock x:Name="PrOsdLatest" Style="{StaticResource PageDesc}" Margin="0,8,0,0"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Progetto">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome"/><TextBox Tag="s:Name"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Workspace"/><TextBlock x:Name="OvWorkspace" VerticalAlignment="Center"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Ultima modifica"/><TextBlock x:Name="OvModified" VerticalAlignment="Center"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Stato">
+                <DataGrid x:Name="OvStatus" IsReadOnly="True" MinHeight="150" MaxHeight="260">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Elemento" Binding="{Binding Elemento}" Width="200"/>
+                    <DataGridTextColumn Header="Stato" Binding="{Binding Stato}" Width="110"/>
+                    <DataGridTextColumn Header="Dettagli" Binding="{Binding Dettagli}" Width="*"/>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </GroupBox>
+              <GroupBox Header="Verifica della configurazione">
+                <StackPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <Button x:Name="OvValidate" Content="Verifica progetto"/>
+                    <Button x:Name="OvRefresh" Content="Aggiorna stato"/>
+                    <Button x:Name="OvBuild" Content="Vai a Supporti"/>
+                  </StackPanel>
+                  <DataGrid x:Name="OvChecks" IsReadOnly="True" MinHeight="90" MaxHeight="260">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Livello" Binding="{Binding Livello}" Width="80"/>
+                      <DataGridTextColumn Header="Area" Binding="{Binding Area}" Width="140"/>
+                      <DataGridTextColumn Header="Messaggio" Binding="{Binding Messaggio}" Width="*"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ TEMPLATE ============ -->
+          <ScrollViewer x:Name="PgTemplate" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Template WinPE"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Il template e' l'immagine WinPE di base creata dal Windows ADK (New-OSDCloudTemplate). Si crea una volta e puo' essere usato da piu' workspace. Viene salvato in ProgramData\OSDCloud."/>
+              <GroupBox Header="Impostazioni">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome del template"/><TextBox Tag="s:Template.Name" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <CheckBox Tag="b:Template.Public" Content="Template pubblico: senza Microsoft DaRT (licenziato), ISO condivisibile. Aggiunge 'Public' al nome" Margin="190,0,0,4"/>
+                  <TextBlock Style="{StaticResource Hint}" Text="'Default' usa ProgramData\OSDCloud; altri nomi vanno in ProgramData\OSDCloud\Templates\&lt;nome&gt;."/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Impostazioni internazionali"/><ComboBox Tag="s:Template.SetAllIntl" x:Name="TplIntl" IsEditable="True" Width="160" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Layout tastiera (InputLocale)"/><ComboBox Tag="s:Template.SetInputLocale" x:Name="TplInput" IsEditable="True" Width="400" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Base"/>
+                    <StackPanel Orientation="Horizontal">
+                      <CheckBox Tag="b:Template.WinRE" Content="Usa WinRE (supporto Wi-Fi)"/>
+                      <CheckBox Tag="b:Template.Add7Zip" Content="Aggiungi 7-Zip"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Aggiornamento cumulativo (.msu)"/>
+                    <Button DockPanel.Dock="Right" x:Name="TplCuBrowse" Content="Sfoglia..." Margin="6,0,0,0"/>
+                    <TextBox Tag="s:Template.CumulativeUpdate"/>
+                  </DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Lingue aggiuntive di WinPE">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource PageDesc}" Margin="0,0,0,6" Text="Language pack dell'ADK aggiunti all'immagine. en-us e' sempre presente."/>
+                  <WrapPanel x:Name="TplLangs"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Template presenti su questo PC">
+                <StackPanel>
+                  <DataGrid x:Name="TplGrid" IsReadOnly="True" MinHeight="70" MaxHeight="160" SelectionMode="Single">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Nome" Binding="{Binding Nome}" Width="180"/>
+                      <DataGridTextColumn Header="Percorso" Binding="{Binding Percorso}" Width="*"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="TplCreate" Content="Crea template"/>
+                    <Button x:Name="TplUse" Content="Usa il template selezionato"/>
+                    <Button x:Name="TplRefresh" Content="Aggiorna elenco"/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ WORKSPACE ============ -->
+          <ScrollViewer x:Name="PgWorkspace" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Workspace"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Il workspace contiene i file del supporto (Media), la configurazione (Config), i sistemi operativi e i driver offline. E' la cartella del progetto."/>
+              <GroupBox Header="Percorso">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Cartella del workspace"/><TextBlock x:Name="WsPath" VerticalAlignment="Center" FontWeight="SemiBold"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Per usare un'altra cartella crea un nuovo progetto (File &gt; Nuovo progetto)."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Origine dei file WinPE">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Crea il workspace da"/>
+                    <ComboBox Tag="c:WorkspaceSource.Mode" Width="320" HorizontalAlignment="Left">
+                      <ComboBoxItem Tag="Template" Content="Template WinPE (consigliato)"/>
+                      <ComboBoxItem Tag="IsoFile" Content="File ISO OSDCloud esistente"/>
+                      <ComboBoxItem Tag="IsoUrl" Content="ISO scaricato da un URL"/>
+                    </ComboBox>
+                  </DockPanel>
+                  <DockPanel Uid="vis:WorkspaceSource.Mode=IsoFile" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="File ISO"/>
+                    <Button DockPanel.Dock="Right" x:Name="WsIsoBrowse" Content="Sfoglia..." Margin="6,0,0,0"/>
+                    <TextBox Tag="s:WorkspaceSource.IsoFile"/>
+                  </DockPanel>
+                  <DockPanel Uid="vis:WorkspaceSource.Mode=IsoUrl" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="URL dell'ISO"/><TextBox Tag="s:WorkspaceSource.IsoUrl"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Contenuto">
+                <StackPanel>
+                  <DataGrid x:Name="WsGrid" IsReadOnly="True" MinHeight="120" MaxHeight="240">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Cartella" Binding="{Binding Cartella}" Width="160"/>
+                      <DataGridTextColumn Header="File" Binding="{Binding File}" Width="70"/>
+                      <DataGridTextColumn Header="Dimensione" Binding="{Binding Dimensione}" Width="100"/>
+                      <DataGridTextColumn Header="Uso" Binding="{Binding Uso}" Width="*"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="WsCreate" Content="Crea / aggiorna workspace" ToolTip="New-OSDCloudWorkspace: su un workspace esistente sostituisce solo Media (WinPE) con quello del template e conserva Config, Apps, Drivers, OS, DriverPacks, PowerShell."/>
+                    <Button x:Name="WsOpen" Content="Apri cartella"/>
+                    <Button x:Name="WsRefresh" Content="Aggiorna"/>
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Aggiornare = ricreare: Update-OSDCloudWorkspace non esiste nel modulo OSD v1 (la sua pagina nella documentazione e' vuota). Rieseguendo New-OSDCloudWorkspace sul workspace esistente OSDCloud rispecchia solo Media dal template (nuovo WinPE) e lascia il resto; poi la build riapplica Edit-OSDCloudWinPE."/>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ WINPE ============ -->
+          <ScrollViewer x:Name="PgWinPE" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Personalizzazione WinPE"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Driver, moduli PowerShell, sfondo, rete e comando di avvio dell'immagine WinPE del workspace (Edit-OSDCloudWinPE)."/>
+              <GroupBox Header="Driver in WinPE">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Driver dal cloud"/><WrapPanel x:Name="PeCloud"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="'*' = tutti i pacchetti WinPE disponibili (rete, storage, Wi-Fi, USB, virtualizzazione)."/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Hardware ID (uno per riga)"/><TextBox Tag="l:WinPE.DriverHWID" AcceptsReturn="True" Height="48" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Scaricati da Microsoft Update Catalog, es. VEN_8086&amp;DEV_A0F0"/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Cartelle di driver (.inf)"/>
+                    <Button DockPanel.Dock="Right" x:Name="PeDrvAdd" Content="Aggiungi..." Margin="6,0,0,0" VerticalAlignment="Top"/>
+                    <TextBox Tag="l:WinPE.DriverPaths" AcceptsReturn="True" Height="48" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+                  </DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Moduli PowerShell">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Installa da PowerShell Gallery"/><TextBox Tag="l:WinPE.PSModuleInstall" AcceptsReturn="True" Height="40" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Copia da questo PC"/><TextBox Tag="l:WinPE.PSModuleCopy" AcceptsReturn="True" Height="40" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Un nome di modulo per riga. Il modulo OSD viene sempre aggiornato."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Aspetto e rete">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome (Brand)"/><TextBox Tag="s:WinPE.Brand" Width="300" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Sfondo (.jpg)" ToolTip="Vuoto = sfondo di DeployBench"/>
+                    <Button DockPanel.Dock="Right" x:Name="PeWallBrowse" Content="Sfoglia..." Margin="6,0,0,0"/>
+                    <TextBox Tag="s:WinPE.Wallpaper"/>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text=""/><CheckBox Uid="ena:WinPE.Wallpaper=" Tag="b:WinPE.UseDefaultWallpaper" Content="Usa lo sfondo di OSDCloud invece di quello di DeployBench (disattivato se hai scelto uno sfondo)"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Wi-Fi"/><CheckBox Uid="ena:WinPE.WifiProfile=" Tag="b:WinPE.WirelessConnect" Content="Chiedi la connessione Wi-Fi all'avvio (richiede WinRE; disattivato se usi un profilo Wi-Fi)"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Profilo Wi-Fi (.xml)"/>
+                    <Button DockPanel.Dock="Right" x:Name="PeWifiBrowse" Content="Sfoglia..." Margin="6,0,0,0"/>
+                    <Button DockPanel.Dock="Right" x:Name="PeWifiExport" Content="Esporta da questo PC..." Margin="6,0,0,0"/>
+                    <TextBox Tag="s:WinPE.WifiProfile"/>
+                  </DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Con un profilo la rete si connette da sola. Il file contiene la password in chiaro: non condividere la chiavetta."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Avvio di WinPE">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="All'avvio esegui"/>
+                    <ComboBox Tag="c:WinPE.Startup.Mode" x:Name="PeStartMode" Width="420" HorizontalAlignment="Left">
+                      <ComboBoxItem Tag="Studio" Content="Wizard di DeployBench (regole del progetto)"/>
+                      <ComboBoxItem Tag="OSDCloudGUI" Content="OSDCloud GUI (Start-OSDCloudGUI)"/>
+                      <ComboBoxItem Tag="ZTI" Content="Installazione automatica (Start-OSDCloud -ZTI)"/>
+                      <ComboBoxItem Tag="OSDCloud" Content="Start-OSDCloud con parametri personalizzati"/>
+                      <ComboBoxItem Tag="OSDPad" Content="OSDPad (repository GitHub di script)"/>
+                      <ComboBoxItem Tag="URL" Content="Script PowerShell da URL"/>
+                      <ComboBoxItem Tag="Command" Content="Comando PowerShell"/>
+                      <ComboBoxItem Tag="Startnet" Content="Riga personalizzata in Startnet.cmd"/>
+                      <ComboBoxItem Tag="NewModule" Content="Nuovo modulo OSDCloud (Deploy-OSDCloud)"/>
+                      <ComboBoxItem Tag="RecastCLI" Content="Recast OSDCloud CLI (Start-RecastOSDCloudCLI, amd64/arm64, licenza)"/>
+                      <ComboBoxItem Tag="Azure" Content="OSDCloud Azure (Start-OSDCloudAzure)"/>
+                      <ComboBoxItem Tag="Live" Content="OSDCloud Live: deploy.osdcloud.live"/>
+                      <ComboBoxItem Tag="LiveTest" Content="OSDCloud Live: test.osdcloud.live (verifica hardware)"/>
+                      <ComboBoxItem Tag="Sandbox" Content="OSDCloud Sandbox (sandbox.osdcloud.com)"/>
+                      <ComboBoxItem Tag="CloudSecret" Content="Script da Azure Key Vault (Invoke-CloudSecret)"/>
+                      <ComboBoxItem Tag="Default" Content="Nessuno (solo prompt di OSDCloud)"/>
+                    </ComboBox>
+                  </DockPanel>
+                  <DockPanel Uid="vis:WinPE.Startup.Mode=OSDCloud|OSDPad|URL|Command|Startnet|RecastCLI" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" x:Name="PeStartLbl" Text="Valore"/><TextBox Tag="s:WinPE.Startup.Value" x:Name="PeStartValue"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" x:Name="PeStartHint"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Comando che verra' eseguito">
+                <StackPanel>
+                  <TextBox x:Name="PeCommand" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}" MinHeight="44"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="PeApply" Content="Applica a WinPE (Edit-OSDCloudWinPE)"/>
+                    <Button x:Name="PePreview" Content="Aggiorna anteprima"/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ SISTEMA OPERATIVO ============ -->
+          <ScrollViewer x:Name="PgOS" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Sistemi operativi"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Immagini importate (come in MDT) da usare nelle sequenze di attivita' e, sotto, il Windows predefinito del progetto (OS 'project'): scaricato da Microsoft al momento del deploy (ESD), presente sulla chiavetta (cache offline) oppure un'immagine WIM personalizzata."/>
+              <GroupBox Header="Sistemi operativi importati (Windows client e Server, per le sequenze di attivita')">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Come 'Import Operating System' di MDT: copia install.wim/esd da una ISO, da un DVD/cartella di setup o da un WIM catturato in OS\&lt;nome&gt; del workspace. Ogni riga e' un'immagine (file + indice) che una sequenza di attivita' puo' installare. Windows Server: scegli l'indice dell'edizione (es. Datacenter con Esperienza desktop)."/>
+                  <DataGrid x:Name="OsGrid" Height="170" CanUserSortColumns="False">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="80"/>
+                      <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="180"/>
+                      <DataGridTextColumn Header="File (relativo a OSDCloud)" Binding="{Binding File}" Width="*"/>
+                      <DataGridTextColumn Header="Indice" Binding="{Binding Index}" Width="50"/>
+                      <DataGridTextColumn Header="Edizione" Binding="{Binding ImageName}" Width="190"/>
+                      <DataGridTextColumn Header="Versione" Binding="{Binding Version}" Width="90"/>
+                      <DataGridCheckBoxColumn Header="Server" Binding="{Binding Server, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="OsImpIso" Content="Importa da ISO..."/>
+                    <Button x:Name="OsImpWim" Content="Importa WIM/ESD..."/>
+                    <Button x:Name="OsImpScan" Content="Leggi edizioni dai file"/>
+                    <Button x:Name="OsImpRemove" Content="Rimuovi"/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Windows predefinito del progetto (OS 'project')">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Installa"/>
+                    <ComboBox Tag="c:OS.Source" Width="380" HorizontalAlignment="Left">
+                      <ComboBoxItem Tag="Cloud" Content="Windows dal catalogo Microsoft (ESD, online o in cache)"/>
+                      <ComboBoxItem Tag="CustomWim" Content="Windows importato (WIM/ESD sulla chiavetta, nessun download)"/>
+                      <ComboBoxItem Tag="Url" Content="Immagine WIM/ESD da URL (server web, Azure Blob)"/>
+                    </ComboBox>
+                  </DockPanel>
+                  <DockPanel Uid="vis:OS.Source=Url" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="URL immagine"/><TextBox Tag="s:OS.ImageFileUrl" ToolTip="Usato solo con 'Immagine da URL' (Start-OSDCloud -ImageFileUrl). L'indice e' quello indicato in Immagine personalizzata."/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="ARM64: Start-OSDCloud e il WinPE di OSD v1 sono solo x64. Per i PC ARM64: avvio Recast OSDCloud CLI (-OSArchitecture arm64, licenza Recast) o Nuovo modulo OSDCloud, entrambi con un WinPE ARM64 (OSDCloud Boot). Aggiornamento in-place e creazione WIM ARM64 sono in Strumenti avanzati."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Uid="vis:OS.Source=Cloud" Header="Windows dal catalogo">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Versione"/><ComboBox Tag="s:OS.Name" x:Name="OsName" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Edizione"/><ComboBox Tag="s:OS.Edition" x:Name="OsEdition" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Lingua"/><ComboBox Tag="s:OS.Language" x:Name="OsLang" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Attivazione"/><ComboBox Tag="s:OS.Activation" x:Name="OsAct" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Home e' sempre Retail, Enterprise sempre Volume. Se l'ESD e' nella cache della chiavetta (OSDCloud\OS) non viene scaricato."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Uid="vis:OS.Source=CustomWim|Url" Header="Immagine personalizzata">
+                <StackPanel>
+                  <DockPanel Uid="vis:OS.Source=CustomWim" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Windows importato"/>
+                    <ComboBox x:Name="OsImported" Width="420" HorizontalAlignment="Left"/>
+                  </DockPanel>
+                  <TextBlock x:Name="OsImpEmpty" Style="{StaticResource Hint}" Visibility="Collapsed" Text="Nessun Windows importato: usa Importa da ISO o Importa WIM/ESD nell'elenco sopra."/>
+                  <CheckBox x:Name="OsManual" Uid="vis:OS.Source=CustomWim" Margin="190,6,0,2" Content="Usa un file non importato (file e indice a mano)"/>
+                  <DockPanel x:Name="OsFileRow" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="File (nel workspace)"/>
+                    <Button DockPanel.Dock="Right" x:Name="OsWimBrowse" Content="Sfoglia / importa..." Margin="6,0,0,0"/>
+                    <TextBox Tag="s:OS.CustomWim"/>
+                  </DockPanel>
+                  <TextBlock x:Name="OsFileHint" Style="{StaticResource Hint}" Text="Con Sfoglia scegli un .wim/.esd ovunque: se e' fuori dal workspace viene copiato in OS (sulla chiavetta finisce in OSDCloud\OS)."/>
+                  <DockPanel x:Name="OsIndexRow" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Indice dell'immagine"/><ComboBox Tag="s:OS.ImageIndex" x:Name="OsIndex" IsEditable="True" Width="420" HorizontalAlignment="Left"/></DockPanel>
+                  <StackPanel x:Name="OsReadRow" Orientation="Horizontal" Margin="190,4,0,0"><Button x:Name="OsReadIndex" Content="Leggi indici dal file"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Cache offline (OSDCloud\OS)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource PageDesc}" Margin="0,0,0,6" Text="Versioni da includere nell'ISO (quindi sulla chiavetta) per installare senza scaricare: scaricale nel workspace, finiscono nell'ISO alla prossima build."/>
+                  <DataGrid x:Name="OsOffline" MinHeight="90" MaxHeight="200" CanUserAddRows="False">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Versione" Binding="{Binding Name}" Width="200"/>
+                      <DataGridTextColumn Header="Lingua" Binding="{Binding Language}" Width="90"/>
+                      <DataGridTextColumn Header="Attivazione" Binding="{Binding Activation}" Width="90"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="OsOffAdd" Content="Aggiungi la versione scelta sopra"/>
+                    <Button x:Name="OsOffRemove" Content="Rimuovi"/>
+                    <Button x:Name="OsOffDownload" Content="Scarica nel workspace"/>
+                  </StackPanel>
+                  <TextBlock x:Name="OsOffFiles" Style="{StaticResource PageDesc}" Margin="0,8,0,0"/>
+                </StackPanel>
+              </GroupBox>
+
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ DRIVER ============ -->
+          <ScrollViewer x:Name="PgDrivers" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Driver"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Driver pack dei produttori (catalogo OSDCloud) e cartelle di driver per modello. Durante il deploy il pacchetto adatto al modello viene scelto in automatico."/>
+              <GroupBox Header="Catalogo driver pack OSDCloud">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Left" x:Name="DrvLoad" Content="Carica catalogo"/>
+                    <ComboBox DockPanel.Dock="Left" x:Name="DrvMfr" Width="130" Margin="0,0,6,0"/>
+                    <TextBlock DockPanel.Dock="Left" Text="Cerca:" VerticalAlignment="Center" Margin="6,0,6,0"/>
+                    <TextBox x:Name="DrvFilter"/>
+                  </DockPanel>
+                  <DataGrid x:Name="DrvGrid" IsReadOnly="True" Height="230">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Produttore" Binding="{Binding Manufacturer}" Width="90"/>
+                      <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="*"/>
+                      <DataGridTextColumn Header="Sistema" Binding="{Binding OS}" Width="110"/>
+                      <DataGridTextColumn Header="Data" Binding="{Binding ReleaseDate}" Width="70"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="DrvDownload" Content="Scarica i selezionati nel workspace"/>
+                    <Button x:Name="DrvThisPC" Content="Trova il pacchetto di questo PC"/>
+                  </StackPanel>
+                  <TextBlock x:Name="DrvInfo" Style="{StaticResource PageDesc}" Margin="0,8,0,0"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Driver per modello (OSDCloud\Drivers\Produttore\ID - descrizione)">
+                <StackPanel>
+                  <DataGrid x:Name="DrvCustom" MinHeight="80" MaxHeight="200">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="Produttore" Binding="{Binding Vendor}" Width="140"/>
+                      <DataGridTextColumn Header="Cartella (ID hardware - descrizione)" Binding="{Binding Model}" Width="260"/>
+                      <DataGridTextColumn Header="File .inf" Binding="{Binding Inf}" Width="70" IsReadOnly="True"/>
+                      <DataGridTextColumn Header="Origine" Binding="{Binding Source}" Width="*"/>
+                    </DataGrid.Columns>
+                  </DataGrid><TextBlock x:Name="DrvIdInfo" Style="{StaticResource PageDesc}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="DrvImport" Content="Importa cartella..."/>
+                    <Button x:Name="DrvExport" Content="Esporta i driver di questo PC"/>
+                    <Button x:Name="DrvRemove" Content="Rimuovi dall'elenco"/>
+                    <Button x:Name="DrvScan" Content="Rileggi cartella Drivers"/>
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource PageDesc}" Margin="0,6,0,0" Text="Il wizard in WinPE preseleziona la cartella il cui nome corrisponde al modello rilevato."/>
+                  <CheckBox Tag="b:Drivers.InjectInWinPE" Content="Integra i driver scelti in Windows subito dopo l'installazione (DISM), prima del primo avvio"/>
+                  <CheckBox Tag="b:Rules.Deploy.Firmware" Content="Aggiorna il firmware dal catalogo Microsoft Update durante il deploy (-Firmware)"/>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ APPLICAZIONI ============ -->
+          <DockPanel x:Name="PgApps" Visibility="Collapsed" Margin="24,18">
+            <StackPanel DockPanel.Dock="Top">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Applicazioni"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Programmi installati al primo accesso, con la finestra di avanzamento sul desktop: installer (exe, msi, Office) o script PowerShell. Ogni app ha la sua cartella in OSDCloud\Apps\&lt;Cartella&gt;. 'Predefinita' = gia' spuntata nel wizard."/>
+              <StackPanel Margin="0,0,0,8">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                  <TextBlock Text="Aggiungi:" Width="95" VerticalAlignment="Center" Foreground="#FF5A5A5A"/>
+                  <Button x:Name="AppAdd" Content="Installer..." ToolTip="Installer exe, msi o Office: scegli uno o piu' file, vengono copiati in Apps\&lt;Cartella&gt; e aggiunti alla tabella"/>
+                  <Button x:Name="AppScriptNew" Content="Script PowerShell..." ToolTip="Crea un'app che e' uno script PowerShell (Apps\&lt;Cartella&gt;\&lt;Cartella&gt;.ps1) e lo apre nel Blocco note"/>
+                  <Button x:Name="AppNew" Content="Riga vuota" ToolTip="Riga da compilare a mano"/>
+                  <Border Width="1" Height="22" Background="#FFD0D0D0" Margin="10,0" VerticalAlignment="Center"/>
+                  <Button x:Name="AppImport" Content="Importa Apps.json..."/>
+                  <Button x:Name="AppCheck" Content="Verifica file"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="App selezionata:" Width="95" VerticalAlignment="Center" Foreground="#FF5A5A5A"/>
+                  <Button x:Name="AppDetails" Content="Dettagli..." IsEnabled="False" FontWeight="SemiBold" ToolTip="Tutte le impostazioni dell'app selezionata: file, disco, spazio, verifica, timeout e variabili da usare negli script (anche con doppio clic sulla riga)"/>
+                  <Button x:Name="AppScriptEdit" Content="Modifica script" IsEnabled="False" ToolTip="Apre nel Blocco note lo script dell'app selezionata (solo app di tipo ps1)"/>
+                  <Button x:Name="AppOpenDir" Content="Apri cartella" IsEnabled="False" ToolTip="Apre la cartella dell'app selezionata (Apps\&lt;Cartella&gt;)"/>
+                  <Button x:Name="AppSandbox" Content="Prova in Sandbox" IsEnabled="False" ToolTip="Installa l'app selezionata in Windows Sandbox (un Windows usa e getta) e controlla la colonna Verifica"/>
+                  <Button x:Name="AppUp" Content="&#x25B2; Su" MinWidth="55" ToolTip="Sposta l'app selezionata piu' in alto: viene installata prima"/>
+                  <Button x:Name="AppDown" Content="&#x25BC; Giu'" MinWidth="55" ToolTip="Sposta l'app selezionata piu' in basso: viene installata dopo"/>
+                  <Button x:Name="AppRemove" Content="Rimuovi"/>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+              <TextBlock Style="{StaticResource PageDesc}" Margin="0" Text="Tipi: exe = installer + argomenti; msi = msiexec /i /qn; ps1 = script PowerShell; office = Office Deployment Tool. Le app si installano dall'alto in basso (Su / Giu'). Disco, spazio, verifica, timeout e variabili per gli script: seleziona un'app e premi Dettagli... (o doppio clic sulla riga)."/>
+              <TextBlock x:Name="AppInfo" Margin="0,6,0,0"/>
+            </StackPanel>
+            <DataGrid x:Name="AppGrid" CanUserSortColumns="False">
+              <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="Predefinita" Binding="{Binding Default, UpdateSourceTrigger=PropertyChanged}" Width="85"/>
+                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="170"/>
+                <DataGridTextColumn Header="Gruppo" Binding="{Binding Group}" Width="100"/>
+                <DataGridComboBoxColumn x:Name="AppTypeCol" Header="Tipo" SelectedItemBinding="{Binding Type}" Width="70"/>
+                <DataGridTextColumn Header="Argomenti" Binding="{Binding Args}" Width="230"/>
+                <DataGridTextColumn Header="Opzioni (doppio clic = Dettagli)" Binding="{Binding Summary}" IsReadOnly="True" Width="*" MinWidth="220"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+
+          <!-- ============ REGOLE ============ -->
+          <ScrollViewer x:Name="PgRules" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Regole e wizard di deploy"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Come si comporta la chiavetta quando avvii un PC: cosa chiede il wizard in WinPE, nome del computer, account, lingua, OOBE e cosa succede al desktop (equivalente di CustomSettings.ini di MDT)."/>
+              <GroupBox Header="Wizard in WinPE">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Titolo"/><TextBox Tag="s:Rules.Wizard.Title" Width="320" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Chiedi"/>
+                    <WrapPanel>
+                      <CheckBox Tag="b:Rules.Wizard.AskComputerName" Content="Nome computer"/>
+                      <CheckBox Tag="b:Rules.Wizard.AskUserName" Content="Nome utente"/>
+                      <CheckBox Tag="b:Rules.Wizard.AskDriver" Content="Driver"/>
+                      <CheckBox Tag="b:Rules.Wizard.AskApps" Content="Applicazioni"/>
+                      <CheckBox Tag="b:Rules.Wizard.AskOS" Content="Edizione/lingua di Windows"/>
+                      <CheckBox Tag="b:Rules.Wizard.AskAfter" Content="Azione finale"/>
+                    </WrapPanel>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text=""/><CheckBox Tag="b:Rules.Wizard.Enabled" Content="Mostra il wizard (se disattivato usa i valori qui sotto senza chiedere nulla)"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text=""/><CheckBox Tag="b:Rules.Wizard.ConfirmDiskErase" Content="Chiedi conferma prima di cancellare il disco"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Nome del computer">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Regola"/><ComboBox Tag="s:Rules.ComputerName.Pattern" x:Name="RuPcPattern" IsEditable="True" Width="320" HorizontalAlignment="Left"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Variabili: %MODEL% (modello abbreviato, es. EB-X360-1030-G8), %SERIAL%, %SERIAL4% (ultimi 4), %MFR% (produttore), %RAND4%. Max 15 caratteri. Vuoto = nome casuale di Windows."/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Anteprima su questo PC"/><TextBlock x:Name="RuPcPreview" VerticalAlignment="Center" FontWeight="SemiBold"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Account locale">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text=""/><CheckBox Tag="b:Rules.Account.Create" Content="Crea un account locale (salta la richiesta di account Microsoft)"/></DockPanel>
+                  <DockPanel Uid="ena:Rules.Account.Create=True" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome utente predefinito"/><TextBox Tag="s:Rules.Account.UserName" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Uid="ena:Rules.Account.Create=True" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome visualizzato"/><TextBox Tag="s:Rules.Account.DisplayName" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text=""/>
+                    <WrapPanel Uid="ena:Rules.Account.Create=True">
+                      <CheckBox Tag="b:Rules.Account.Administrator" Content="Amministratore"/>
+                      <CheckBox Tag="b:Rules.Account.EmptyPassword" Content="Senza password"/>
+                      <CheckBox Tag="b:Rules.Account.AutoLogon" Content="Accesso automatico al primo avvio"/>
+                    </WrapPanel>
+                  </DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Senza password l'utente la imposta lui. DeployBench non salva password nel progetto."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Lingua e fuso orario di Windows">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Lingua interfaccia"/><ComboBox Tag="s:Rules.Locale.UILanguage" x:Name="RuUi" IsEditable="True" Width="160" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Impostazioni locali"/><ComboBox Tag="s:Rules.Locale.UserLocale" x:Name="RuUser" IsEditable="True" Width="160" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Locale di sistema"/><ComboBox Tag="s:Rules.Locale.SystemLocale" x:Name="RuSys" IsEditable="True" Width="160" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Tastiera"/><ComboBox Tag="s:Rules.Locale.InputLocale" x:Name="RuInput" IsEditable="True" Width="400" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Fuso orario"/><ComboBox Tag="s:Rules.Locale.TimeZone" x:Name="RuTz" IsEditable="True" Width="320" HorizontalAlignment="Left"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="OOBE">
+                <WrapPanel>
+                  <CheckBox Tag="b:Rules.OOBE.HideEULAPage" Content="Nascondi licenza"/>
+                  <CheckBox Tag="b:Rules.OOBE.HideOEMRegistrationScreen" Content="Nascondi registrazione OEM"/>
+                  <CheckBox Tag="b:Rules.OOBE.HideOnlineAccountScreens" Content="Nascondi account online"/>
+                  <CheckBox Tag="b:Rules.OOBE.HideWirelessSetupInOOBE" Content="Nascondi configurazione Wi-Fi"/>
+                  <CheckBox Tag="b:Rules.OOBE.HideLocalAccountScreen" Content="Nascondi creazione account locale"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,3,14,3">
+                    <TextBlock Text="Rete:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Tag="c:Rules.OOBE.NetworkLocation" Width="90"><ComboBoxItem Tag="Work" Content="Lavoro"/><ComboBoxItem Tag="Home" Content="Casa"/><ComboBoxItem Tag="Other" Content="Pubblica"/></ComboBox>
+                    <TextBlock Text="Impostazioni consigliate:" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <ComboBox Tag="c:Rules.OOBE.ProtectYourPC" Width="150"><ComboBoxItem Tag="1" Content="1 - Consigliate"/><ComboBoxItem Tag="2" Content="2 - Solo aggiornamenti"/><ComboBoxItem Tag="3" Content="3 - Nessuna"/></ComboBox>
+                  </StackPanel>
+                </WrapPanel>
+              </GroupBox>
+              <GroupBox Header="Installazione e desktop">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="A fine installazione"/>
+                    <ComboBox Tag="c:Rules.Deploy.AfterInstall" Width="260" HorizontalAlignment="Left">
+                      <ComboBoxItem Tag="restart" Content="Riavvia"/><ComboBoxItem Tag="shutdown" Content="Spegni"/><ComboBoxItem Tag="none" Content="Non fare nulla"/>
+                    </ComboBox>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="OSDCloud"/>
+                    <WrapPanel>
+                      <CheckBox Tag="b:Rules.Deploy.SkipAutopilot" Content="Salta Autopilot"/>
+                      <CheckBox Tag="b:Rules.Deploy.SkipODT" Content="Salta Office (ODT di OSDCloud)"/>
+                      <CheckBox Tag="b:Rules.Deploy.Screenshot" Content="Screenshot del deploy"/>
+                      <CheckBox Tag="b:Rules.Deploy.AuditMode" Content="Avvia in modalita' controllo (Audit) invece dell'OOBE"/>
+                      <CheckBox Tag="b:Rules.Deploy.AuditAutopilot" Content="In Audit registra il PC in Autopilot"/>
+                    </WrapPanel>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Driver pack di"/>
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="Produttore" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Rules.Deploy.Manufacturer" Width="120" ToolTip="Vuoto = quello del PC"/>
+                      <TextBlock Text="Prodotto" VerticalAlignment="Center" Margin="16,0,6,0"/><TextBox Tag="s:Rules.Deploy.Product" Width="120" ToolTip="Vuoto = quello del PC"/>
+                      <TextBlock Text="(Start-OSDCloud -Manufacturer / -Product: vuoto = modello del PC)" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Al desktop"/>
+                    <WrapPanel>
+                      <CheckBox Tag="b:Rules.Desktop.ProgressWindow" Content="Finestra di avanzamento (in basso a destra)"/>
+                      <CheckBox Tag="b:Rules.Desktop.AskInternet" Content="Chiedi la connessione a internet"/>
+                      <CheckBox Tag="b:Rules.Desktop.CleanupWhenDone" Content="Rimuovi i file temporanei a fine lavoro"/>
+                      <CheckBox Tag="b:Rules.Desktop.RemoveDefaultUser0" Content="Rimuovi l'utente defaultuser0"/>
+                    </WrapPanel>
+                  </DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Opzioni avanzate di OSDCloud ($Global:MyOSDCloud)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Casella piena = attivo, vuota = disattivo, quadratino = lascia il valore predefinito di OSDCloud (eccetto Windows Update, driver da Windows Update e Defender: spenti se non li attivi; se li attivi DeployBench li installa in background dopo la configurazione di Windows, cosi' l'installazione non resta ferma). Vale per il wizard di DeployBench (Start-OSDCloud)."/>
+                  <WrapPanel x:Name="MyOsdPanel"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Anteprima unattend.xml">
+                <StackPanel>
+                  <Button x:Name="RuUnattend" Content="Genera anteprima" HorizontalAlignment="Left"/>
+                  <TextBox x:Name="RuUnattendText" IsReadOnly="True" FontFamily="Consolas" Height="180" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ OSDCLOUD GUI ============ -->
+          <ScrollViewer x:Name="PgGUI" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="OSDCloud GUI"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Valori predefiniti della finestra Start-OSDCloudGUI (file Automate\Start-OSDCloudGUI.json sulla chiavetta). Si usano se l'avvio di WinPE e' 'OSDCloud GUI'."/>
+              <GroupBox Header="Parametri di avvio (Start-OSDCloudGUI)">
+                <StackPanel>
+                  <CheckBox Tag="b:OSDCloudGUI.V2" Content="Usa la nuova interfaccia (-v2)"/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Produttore forzato"/><TextBox Tag="s:OSDCloudGUI.ComputerManufacturer" Width="200" HorizontalAlignment="Left" ToolTip="Es. HP, Dell, Lenovo. Vuoto = quello del PC"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Prodotto forzato"/><TextBox Tag="s:OSDCloudGUI.ComputerProduct" Width="200" HorizontalAlignment="Left" ToolTip="Codice prodotto, es. 8716 per HP Dragonfly G2. Vuoto = quello del PC"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Il produttore e il prodotto forzati fanno proporre alla GUI i driver di un altro modello: utile per provare in VM o per modelli non ancora nel catalogo."/>
+                </StackPanel>
+              </GroupBox>
+              <CheckBox Uid="sib:" Tag="b:OSDCloudGUI.Enabled" Content="Crea Automate\Start-OSDCloudGUI.json (valori predefiniti della finestra; sotto si attivano solo con questa casella)" Margin="0,10,0,10" FontWeight="SemiBold"/>
+              
+              <GroupBox Header="Aspetto e sistema">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Titolo (BrandName)"/><TextBox Tag="s:OSDCloudGUI.BrandName" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Colore (BrandColor)"/><TextBox Tag="s:OSDCloudGUI.BrandColor" Width="120" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Versione"/><ComboBox Tag="s:OSDCloudGUI.OSName" x:Name="GuiName" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Edizione"/><ComboBox Tag="s:OSDCloudGUI.OSEdition" x:Name="GuiEdition" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Lingua"/><ComboBox Tag="s:OSDCloudGUI.OSLanguage" x:Name="GuiLang" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Attivazione"/><ComboBox Tag="s:OSDCloudGUI.OSActivation" x:Name="GuiAct" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Opzioni">
+                <WrapPanel>
+                  <CheckBox Tag="b:OSDCloudGUI.ClearDiskConfirm" Content="Conferma cancellazione disco"/>
+                  <CheckBox Tag="b:OSDCloudGUI.restartComputer" Content="Riavvia al termine"/>
+                  <CheckBox Tag="b:OSDCloudGUI.OEMActivation" Content="Attivazione OEM (chiave nel firmware)"/>
+                  <CheckBox Tag="b:OSDCloudGUI.WindowsUpdate" Content="Windows Update"/>
+                  <CheckBox Tag="b:OSDCloudGUI.WindowsUpdateDrivers" Content="Driver da Windows Update"/>
+                  <CheckBox Tag="b:OSDCloudGUI.WindowsDefenderUpdate" Content="Aggiorna Defender"/>
+                  <CheckBox Tag="b:OSDCloudGUI.updateDiskDrivers" Content="Driver disco (MS Catalog)"/>
+                  <CheckBox Tag="b:OSDCloudGUI.updateNetworkDrivers" Content="Driver rete (MS Catalog)"/>
+                  <CheckBox Tag="b:OSDCloudGUI.updateSCSIDrivers" Content="Driver SCSI (MS Catalog)"/>
+                  <CheckBox Tag="b:OSDCloudGUI.updateFirmware" Content="Firmware (MS Catalog)"/>
+                  <CheckBox Tag="b:OSDCloudGUI.SyncMSUpCatDriverUSB" Content="Salva i driver MS Catalog sulla chiavetta"/>
+                </WrapPanel>
+              </GroupBox>
+              <GroupBox Header="HP (HP Image Assistant / CMSL)">
+                <WrapPanel>
+                  <CheckBox Tag="b:OSDCloudGUI.HPIAALL" Content="HPIA: tutto"/>
+                  <CheckBox Tag="b:OSDCloudGUI.HPIADrivers" Content="HPIA: driver"/>
+                  <CheckBox Tag="b:OSDCloudGUI.HPIAFirmware" Content="HPIA: firmware"/>
+                  <CheckBox Tag="b:OSDCloudGUI.HPIASoftware" Content="HPIA: software"/>
+                  <CheckBox Tag="b:OSDCloudGUI.HPTPMUpdate" Content="Aggiorna TPM"/>
+                  <CheckBox Tag="b:OSDCloudGUI.HPBIOSUpdate" Content="Aggiorna BIOS"/>
+                </WrapPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ AUTOPILOT ============ -->
+          <ScrollViewer x:Name="PgAutopilot" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Autopilot e OOBE"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Profili Windows Autopilot (Config\AutopilotJSON), pacchetti di provisioning (Automate\Provisioning) e azioni OOBEDeploy."/>
+              <GroupBox Header="Profili Autopilot (AutopilotConfigurationFile.json)">
+                <StackPanel>
+                  <ListBox x:Name="ApList" Height="90"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="ApAdd" Content="Importa JSON..."/>
+                    <Button x:Name="ApRemove" Content="Rimuovi"/>
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource PageDesc}" Margin="0,6,0,0" Text="Esporta il profilo da Intune con: Get-AutopilotProfile | ConvertTo-AutopilotConfigurationJSON (modulo WindowsAutopilotIntune). Ricorda di togliere 'Salta Autopilot' nelle regole. Con piu' profili OSDCloud chiede quale usare."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Pacchetti di provisioning (.ppkg)">
+                <StackPanel>
+                  <ListBox x:Name="PpList" Height="70"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="PpAdd" Content="Importa .ppkg..."/>
+                    <Button x:Name="PpRemove" Content="Rimuovi"/>
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource PageDesc}" Margin="0,6,0,0" Text="Applicati da OSDCloud durante il deploy (es. join a dominio/Entra con Windows Configuration Designer)."/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="OOBEDeploy (Config\OOBEDeploy)">
+                <StackPanel>
+                  <CheckBox Uid="sib:" Tag="b:OOBEDeploy.Enabled" Content="Crea la configurazione OOBEDeploy" FontWeight="SemiBold"/>
+                  <WrapPanel Margin="0,4,0,0">
+                    <CheckBox Tag="b:OOBEDeploy.Autopilot" Content="Registra in Autopilot"/>
+                    <CheckBox Tag="b:OOBEDeploy.AddNetFX3" Content="Aggiungi .NET 3.5"/>
+                    <CheckBox Tag="b:OOBEDeploy.AddRSAT" Content="Aggiungi RSAT"/>
+                    <CheckBox Tag="b:OOBEDeploy.UpdateDrivers" Content="Aggiorna driver"/>
+                    <CheckBox Tag="b:OOBEDeploy.UpdateWindows" Content="Aggiorna Windows"/>
+                  </WrapPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="App da rimuovere (Appx)"/><TextBox Tag="l:OOBEDeploy.RemoveAppx" AcceptsReturn="True" Height="60" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Cambia edizione in"/><ComboBox Tag="s:OOBEDeploy.SetEdition" IsEditable="True" Width="160" HorizontalAlignment="Left"><ComboBoxItem Content=""/><ComboBoxItem Content="Enterprise"/></ComboBox></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Product key"/><TextBox Tag="s:OOBEDeploy.ProductKey" Width="300" HorizontalAlignment="Left"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="AutopilotOOBE (Config\AutopilotOOBE)">
+                <StackPanel>
+                  <CheckBox Uid="sib:" Tag="b:Autopilot.OOBE.Enabled" Content="Crea la configurazione di Start-AutopilotOOBE" FontWeight="SemiBold"/>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,6" Text="Finestra di registrazione Autopilot in OOBE (Shift+F10, poi Start-AutopilotOOBE). DeployBench installa il modulo nel nuovo Windows. Con l'account locale del wizard l'OOBE viene saltato: in quel caso avviala dal desktop."/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome configurazione"/><TextBox Tag="s:Autopilot.OOBE.Name" Width="200" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Titolo"/><TextBox Tag="s:Autopilot.OOBE.Title"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Group Tag"/><TextBox Tag="s:Autopilot.OOBE.GroupTag" Width="200" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Group Tag proposti"/><TextBox Tag="l:Autopilot.OOBE.GroupTagOptions" AcceptsReturn="True" Height="44" VerticalScrollBarVisibility="Auto" ToolTip="Uno per riga"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Aggiungi al gruppo"/><TextBox Tag="s:Autopilot.OOBE.AddToGroup" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Gruppi proposti"/><TextBox Tag="l:Autopilot.OOBE.AddToGroupOptions" AcceptsReturn="True" Height="44" VerticalScrollBarVisibility="Auto" ToolTip="Uno per riga"/></DockPanel>
+                  <WrapPanel>
+                    <CheckBox Tag="b:Autopilot.OOBE.Assign" Content="Attendi l'assegnazione del profilo"/>
+                    <CheckBox Tag="b:Autopilot.OOBE.AssignedUser" Content="Chiedi l'utente assegnato"/>
+                    <CheckBox Tag="b:Autopilot.OOBE.AssignedComputerName" Content="Chiedi il nome computer"/>
+                  </WrapPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Dopo la registrazione"/>
+                    <ComboBox Tag="s:Autopilot.OOBE.PostAction" IsEditable="True" Width="200" HorizontalAlignment="Left">
+                      <ComboBoxItem Content="Quit"/><ComboBoxItem Content="Restart"/><ComboBoxItem Content="Shutdown"/><ComboBoxItem Content="Sysprep"/><ComboBoxItem Content="SysprepReboot"/><ComboBoxItem Content="SysprepShutdown"/>
+                    </ComboBox>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Pulsante Esegui"/>
+                    <ComboBox Tag="s:Autopilot.OOBE.Run" IsEditable="True" Width="200" HorizontalAlignment="Left">
+                      <ComboBoxItem Content="NetworkingWireless"/><ComboBoxItem Content="CommandPrompt"/><ComboBoxItem Content="PowerShell"/><ComboBoxItem Content="WindowsSettings"/><ComboBoxItem Content="WindowsExplorer"/>
+                    </ComboBox>
+                  </DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Link documentazione"/><TextBox Tag="s:Autopilot.OOBE.Docs"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Campi nascosti"/><TextBox Tag="l:Autopilot.OOBE.Hidden" AcceptsReturn="True" Height="44" VerticalScrollBarVisibility="Auto" ToolTip="Uno per riga: AddToGroup, AssignedComputerName, AssignedUser, Assign, Docs, GroupTag, Register"/></DockPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Hash hardware Autopilot">
+                <StackPanel>
+                  <CheckBox Tag="b:Autopilot.Hash.Export" Content="Salva l'hash (CSV) sulla chiavetta al primo avvio, in OSDCloud\Autopilot (senza credenziali)"/>
+                  <CheckBox Tag="b:Autopilot.Hash.Upload" Content="Carica online al primo accesso (Get-WindowsAutopilotInfo -Online, accesso Entra ID)"/>
+                  <DockPanel Uid="ena:Autopilot.Hash.Upload=True" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Group Tag"/><TextBox Tag="s:Autopilot.Hash.GroupTag" Width="200" HorizontalAlignment="Left"/></DockPanel>
+                  <DockPanel Uid="ena:Autopilot.Hash.Upload=True" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Utente assegnato"/><TextBox Tag="s:Autopilot.Hash.AssignedUser" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="I CSV raccolti si importano in Intune: Dispositivi > Windows > Registrazione > Dispositivi > Importa. Con la modalita' Audit + Autopilot (Regole) il caricamento avviene subito in Audit."/>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ SCRIPT ============ -->
+          <ScrollViewer x:Name="PgScripts" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Script"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Script eseguiti nelle varie fasi dell'installazione, nell'ordine dell'elenco; nelle fasi 3 e 4 lo si cambia con Su / Giu'. Gli script vengono copiati nella cartella della fase dentro Config (e quindi sulla chiavetta). Nuovo crea lo script nel workspace e lo apre; Modifica (o doppio clic) apre quello selezionato. Togli la spunta da Attivo per non eseguirlo senza toglierlo dall'elenco. Condizione... (fasi 3 e 4) decide quando eseguirlo."/>
+              <GroupBox Header="1. WinPE, all'avvio - prima del deploy (Config\Scripts\StartNet)">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
+                    <Button x:Name="ScAddStartNet" Content="Aggiungi..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScNewStartNet" Content="Nuovo..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScEditStartNet" Content="Modifica" Margin="0,0,0,4" ToolTip="Apre nel Blocco note lo script selezionato (anche con doppio clic)"/>
+                    <Button x:Name="ScDelStartNet" Content="Rimuovi" Margin="0,0,0,4" ToolTip="Toglie lo script selezionato dall'elenco (il file resta nella cartella)"/>
+                    <Button x:Name="ScDirStartNet" Content="Apri cartella"/>
+                  </StackPanel>
+                  <DataGrid x:Name="ScGridStartNet" MinHeight="120" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Header="Attivo" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Script" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
+                      <DataGridTextColumn Header="Percorso" Binding="{Binding Shown}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </GroupBox>
+              <GroupBox Header="2. WinPE, a fine deploy prima del riavvio - Windows e' in C:\ (Config\Scripts\Shutdown)">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
+                    <Button x:Name="ScAddShutdown" Content="Aggiungi..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScNewShutdown" Content="Nuovo..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScEditShutdown" Content="Modifica" Margin="0,0,0,4" ToolTip="Apre nel Blocco note lo script selezionato (anche con doppio clic)"/>
+                    <Button x:Name="ScDelShutdown" Content="Rimuovi" Margin="0,0,0,4" ToolTip="Toglie lo script selezionato dall'elenco (il file resta nella cartella)"/>
+                    <Button x:Name="ScDirShutdown" Content="Apri cartella"/>
+                  </StackPanel>
+                  <DataGrid x:Name="ScGridShutdown" MinHeight="120" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Header="Attivo" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Script" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
+                      <DataGridTextColumn Header="Percorso" Binding="{Binding Shown}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </GroupBox>
+              <GroupBox Header="3. Primo avvio di Windows, come SYSTEM, prima dell'accesso (Config\Scripts\SetupComplete\Custom)">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
+                    <Button x:Name="ScAddSetupComplete" Content="Aggiungi..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScNewSetupComplete" Content="Nuovo..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScEditSetupComplete" Content="Modifica" Margin="0,0,0,4" ToolTip="Apre nel Blocco note lo script selezionato (anche con doppio clic)"/>
+                    <Button x:Name="ScUpSetupComplete" Content="&#x25B2; Su" Margin="0,0,0,4" ToolTip="Sposta lo script selezionato piu' in alto: gira prima"/>
+                    <Button x:Name="ScDownSetupComplete" Content="&#x25BC; Giu'" Margin="0,0,0,4" ToolTip="Sposta lo script selezionato piu' in basso: gira dopo"/>
+                    <Button x:Name="ScDelSetupComplete" Content="Rimuovi" Margin="0,0,0,4" ToolTip="Toglie lo script selezionato dall'elenco (il file resta nella cartella)"/>
+                    <Button x:Name="ScCondSetupComplete" Content="Condizione..." Margin="0,0,0,4" ToolTip="Quando eseguire lo script selezionato: sempre, oppure solo se e' scelta un'app, per produttore, modello o nome del PC"/>
+                    <Button x:Name="ScTestSetupComplete" Content="Prova in Sandbox" Margin="0,0,0,4" ToolTip="Prova lo script selezionato in Windows Sandbox, come SYSTEM come al primo avvio, dopo le app che scegli"/>
+                    <Button x:Name="ScDirSetupComplete" Content="Apri cartella"/>
+                  </StackPanel>
+                  <DataGrid x:Name="ScGridSetupComplete" MinHeight="120" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Header="Attivo" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Script" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
+                      <DataGridTextColumn Header="Quando" Binding="{Binding When}" Width="2*" IsReadOnly="True"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="2,3"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                      <DataGridTextColumn Header="Percorso" Binding="{Binding Shown}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </GroupBox>
+              <GroupBox Header="4. Desktop dell'utente, dopo l'installazione delle app (Config\Scripts\Desktop)">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
+                    <Button x:Name="ScAddDesktop" Content="Aggiungi..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScNewDesktop" Content="Nuovo..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScEditDesktop" Content="Modifica" Margin="0,0,0,4" ToolTip="Apre nel Blocco note lo script selezionato (anche con doppio clic)"/>
+                    <Button x:Name="ScUpDesktop" Content="&#x25B2; Su" Margin="0,0,0,4" ToolTip="Sposta lo script selezionato piu' in alto: gira prima"/>
+                    <Button x:Name="ScDownDesktop" Content="&#x25BC; Giu'" Margin="0,0,0,4" ToolTip="Sposta lo script selezionato piu' in basso: gira dopo"/>
+                    <Button x:Name="ScDelDesktop" Content="Rimuovi" Margin="0,0,0,4" ToolTip="Toglie lo script selezionato dall'elenco (il file resta nella cartella)"/>
+                    <Button x:Name="ScCondDesktop" Content="Condizione..." Margin="0,0,0,4" ToolTip="Quando eseguire lo script selezionato: sempre o solo in certi casi, e prima o dopo quali app"/>
+                    <Button x:Name="ScTestDesktop" Content="Prova in Sandbox" Margin="0,0,0,4" ToolTip="Prova lo script selezionato in Windows Sandbox, con le app che scegli, nel momento impostato in Condizione..."/>
+                    <Button x:Name="ScDirDesktop" Content="Apri cartella"/>
+                  </StackPanel>
+                  <DataGrid x:Name="ScGridDesktop" MinHeight="120" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Header="Attivo" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Script" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
+                      <DataGridTextColumn Header="Quando" Binding="{Binding When}" Width="2*" IsReadOnly="True"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="2,3"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                      <DataGridTextColumn Header="Percorso" Binding="{Binding Shown}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </GroupBox>
+              <GroupBox Header="OSDCloud Startup - solo con l'avvio standard di OSDCloud (Config\Scripts\Startup)">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
+                    <Button x:Name="ScAddStartup" Content="Aggiungi..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScNewStartup" Content="Nuovo..." Margin="0,0,0,4"/>
+                    <Button x:Name="ScEditStartup" Content="Modifica" Margin="0,0,0,4" ToolTip="Apre nel Blocco note lo script selezionato (anche con doppio clic)"/>
+                    <Button x:Name="ScDelStartup" Content="Rimuovi" Margin="0,0,0,4" ToolTip="Toglie lo script selezionato dall'elenco (il file resta nella cartella)"/>
+                    <Button x:Name="ScDirStartup" Content="Apri cartella"/>
+                  </StackPanel>
+                  <DataGrid x:Name="ScGridStartup" MinHeight="120" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                      <DataGridTemplateColumn Header="Attivo" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Script" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
+                      <DataGridTextColumn Header="Percorso" Binding="{Binding Shown}" Width="*" IsReadOnly="True"/>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                </DockPanel>
+              </GroupBox>
+              <TextBlock Style="{StaticResource Hint}" Text="Fase 4: .ps1, .cmd o .bat, eseguiti con privilegi di amministratore nella finestra di avanzamento delle app; un codice di uscita diverso da 0 compare tra gli errori del riepilogo. Fase 3: i log finiscono in C:\OSDCloud\Logs. Per software da installare usa anche la pagina Applicazioni (tipo ps1)."/>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ SUPPORTI ============ -->
+          <ScrollViewer x:Name="PgMedia" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Crea l'ISO e prova"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Genera l'immagine di avvio e l'ISO, come i supporti di MDT. Ogni operazione apre una console con l'output di OSDCloud; il log resta in Logs\Studio nel workspace."/>
+              <GroupBox Header="Immagine di avvio">
+                <StackPanel>
+                  <WrapPanel>
+                    <CheckBox x:Name="BuTemplate" Content="Crea il template se manca"/>
+                    <CheckBox x:Name="BuWorkspace" Content="Crea il workspace se manca"/>
+                    <CheckBox x:Name="BuIso" Content="Crea anche l'ISO" IsChecked="True" Visibility="Collapsed"/>
+                  </WrapPanel>
+                  <WrapPanel>
+                    <CheckBox Tag="b:Media.CleanupLanguages" Content="Togli da Media le lingue non usate (supporto piu' piccolo)"/>
+                    <CheckBox Tag="b:Media.ContentInMedia" Content="Includi app, driver e Windows nell'ISO (toglilo solo se usi la deployment share)"/>
+                    <CheckBox Tag="b:Media.ExternalLogs" Content="Cartella OSDCloudLogs nell'ISO (log per seriale sulla chiavetta)"/>
+                  </WrapPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="BuBuild" Content="Build completa" FontWeight="SemiBold"/>
+                    <Button x:Name="BuSync" Content="Sincronizza solo configurazione"/>
+                    <Button x:Name="BuIsoOnly" Content="Crea solo ISO"/>
+                    <Button x:Name="BuScript" Content="Mostra script"/>
+                  </StackPanel>
+                  <TextBlock x:Name="BuIsoInfo" Style="{StaticResource PageDesc}" Margin="0,8,0,0"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Chiavetta USB (con Rufus, come per MDT)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Scrivi l'ISO su una chiavetta con Rufus (o un programma simile): scegli l'ISO, schema GPT per UEFI e file system NTFS se l'ISO contiene file oltre 4 GB (FAT32 non li supporta, es. un install.wim grande). La chiavetta resta scrivibile: log, monitoraggio, dati utente (USMT) e catture vengono salvati li'. Dopo ogni modifica al progetto crea di nuovo l'ISO e riscrivi la chiavetta."/>
+                  <StackPanel Orientation="Horizontal">
+                    <Button x:Name="BuOpenIso" Content="Apri cartella dell'ISO"/>
+                    <Button x:Name="BuRufus" Content="Sito di Rufus"/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Test in Hyper-V (New-OSDCloudVM)">
+                <StackPanel>
+                  <WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Generazione" VerticalAlignment="Center" Margin="0,0,6,0"/><ComboBox Tag="s:VM.Generation" Width="50"><ComboBoxItem Content="2"/><ComboBoxItem Content="1"/></ComboBox></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="RAM GB" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="i:VM.MemoryStartupGB" Width="45"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="CPU" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="i:VM.ProcessorCount" Width="45"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Disco GB" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="i:VM.VHDSizeGB" Width="50"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Switch" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:VM.SwitchName" Width="130"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Prefisso" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:VM.NamePrefix" Width="100"/></StackPanel>
+                  </WrapPanel>
+                  <WrapPanel>
+                    <CheckBox Tag="b:VM.StartVM" Content="Avvia la VM"/>
+                    <CheckBox Tag="b:VM.CheckpointVM" Content="Crea checkpoint"/>
+                  </WrapPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="VmNew" Content="Crea VM di test"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ STRUMENTI AVANZATI ============ -->
+          <ScrollViewer x:Name="PgTools" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Strumenti avanzati"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Le altre funzioni di OSDCloud: aggiornamento sul posto, ambiente di ripristino sul disco, Office, MDT e Azure. I comandi che agiscono su un PC (IPU, OSDCloudRE) si possono eseguire qui o salvare come script da lanciare sul PC da preparare."/>
+
+              <GroupBox Header="Aggiornamento sul posto (Invoke-OSDCloudIPU)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Aggiorna Windows mantenendo app e dati, con il setup scaricato da Microsoft e il driver pack del modello."/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Versione"/><ComboBox x:Name="TlIpuName" Tag="s:Tools.IPU.OSName" IsEditable="True" Width="260" HorizontalAlignment="Left"/></DockPanel>
+                  <WrapPanel>
+                    <CheckBox Tag="b:Tools.IPU.Silent" Content="Silenzioso"/>
+                    <CheckBox Tag="b:Tools.IPU.SkipDriverPack" Content="Senza driver pack"/>
+                    <CheckBox Tag="b:Tools.IPU.NoReboot" Content="Non riavviare"/>
+                    <CheckBox Tag="b:Tools.IPU.DownloadOnly" Content="Solo download"/>
+                    <CheckBox Tag="b:Tools.IPU.DynamicUpdate" Content="Dynamic Update"/>
+                  </WrapPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="TlIpuRun" Content="Esegui su questo PC"/>
+                    <Button x:Name="TlIpuSave" Content="Salva script per altri PC..."/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="Supporto di installazione Windows (New-OSDCloudOSWimFile)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Scarica l'ESD di Microsoft ed estrae il setup completo dell'edizione scelta, con ISO facoltativa."/>
+                  <WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Versione" VerticalAlignment="Center" Margin="0,0,6,0"/><ComboBox x:Name="TlWimName" Tag="s:Tools.OSWim.OSName" IsEditable="True" Width="200"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Edizione" VerticalAlignment="Center" Margin="0,0,6,0"/><ComboBox x:Name="TlWimEdition" Tag="s:Tools.OSWim.OSEdition" IsEditable="True" Width="150"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Lingua" VerticalAlignment="Center" Margin="0,0,6,0"/><ComboBox x:Name="TlWimLang" Tag="s:Tools.OSWim.OSLanguage" IsEditable="True" Width="90"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Licenza" VerticalAlignment="Center" Margin="0,0,6,0"/><ComboBox x:Name="TlWimAct" Tag="s:Tools.OSWim.OSActivation" IsEditable="True" Width="90"/></StackPanel>
+                    <CheckBox Tag="b:Tools.OSWim.CreateISO" Content="Crea ISO" VerticalAlignment="Center"/>
+                  </WrapPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="TlWimRun" Content="Crea supporto"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="OSDCloudRE: ambiente di avvio sul disco del PC">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Riduce la partizione di Windows, crea una partizione nascosta OSDCloudRE con il contenuto dell'ISO e la aggiunge al menu di avvio: il PC si reinstalla senza chiavetta. Serve l'ISO del workspace."/>
+                  <CheckBox Tag="b:Tools.RE.BootNow" Content="Avvia OSDCloudRE al prossimo riavvio (altrimenti solo voce nel menu di avvio)"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="TlReRun" Content="Installa su questo PC"/>
+                    <Button x:Name="TlReSave" Content="Salva script per altri PC..."/>
+                  </StackPanel>
+                  <TextBlock Text="Con l'ISO presa da Azure (container BootImage di OSDCloud Azure):" FontWeight="SemiBold" Margin="0,10,0,2"/>
+                  <CheckBox Tag="b:Tools.RE.AzureForce" Content="Sostituisci un OSDCloudRE gia' presente (-Force)"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="TlReAzRun" Content="Installa da Azure su questo PC"/>
+                    <Button x:Name="TlReAzSave" Content="Salva script per altri PC..."/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="Microsoft Office (ODT)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Enable-OSDCloudODT scarica l'Office Deployment Tool in ODT del workspace e crea le cartelle per canale. Metti in ODT\&lt;prodotto&gt;\&lt;canale&gt;\ i file configuration.xml: OSDCloud li propone durante il deploy (togli 'Salta Office' nelle regole)."/>
+                  <StackPanel Orientation="Horizontal">
+                    <Button x:Name="TlOdtEnable" Content="Abilita ODT nel workspace"/>
+                    <Button x:Name="TlOdtAdd" Content="Aggiungi configuration.xml..."/>
+                    <Button x:Name="TlOdtOpen" Content="Apri cartella ODT"/>
+                  </StackPanel>
+                  <TextBlock x:Name="TlOdtInfo" Style="{StaticResource PageDesc}" Margin="0,6,0,0"/>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="Integrazione MDT / ConfigMgr">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Deployment share"/><TextBox Tag="s:Tools.MDT.ShareName" ToolTip="Nome della deployment share MDT (vuoto = la prima trovata)"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Driver WinPE"/><TextBox Tag="l:Tools.MDT.Drivers" ToolTip="Uno per riga: *, Dell, HP, IntelNet, LenovoDock, Nutanix, USB, VMware, WiFi" AcceptsReturn="True" Height="44" VerticalScrollBarVisibility="Auto"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Hardware ID"/><TextBox Tag="l:Tools.MDT.DriverHWID" ToolTip="Uno per riga, es. VEN_10EC&amp;DEV_5261" AcceptsReturn="True" Height="44" VerticalScrollBarVisibility="Auto"/></DockPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="TlMdtRun" Content="Importa driver WinPE in MDT"/>
+                    <Button x:Name="TlAdkUse" Content="Usa il boot.wim di OSDCloud nell'ADK"/>
+                    <Button x:Name="TlAdkRestore" Content="Ripristina WinPE dell'ADK"/>
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Sostituisce winpe.wim dell'ADK (amd64) con il boot.wim del workspace, con backup: MDT e ConfigMgr generano cosi' boot image con OSDCloud e i suoi driver."/>
+                  <TextBlock Text="Comandi per le task sequence (copia e incolla):" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                  <ComboBox x:Name="TlTsCmd" IsEditable="True" IsReadOnly="True" FontFamily="Consolas"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="TlTsCopy" Content="Copia comando"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="OSDCloud Azure">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Deploy di immagini WIM, driver pack e ISO da Azure Storage. Per avviarlo da WinPE scegli 'OSDCloud Azure' in Personalizzazione WinPE."/>
+                  <WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Area" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.Azure.Location" Width="110"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Resource group" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.Azure.ResourceGroupName" Width="140"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Prefisso utenti" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.Azure.AzOSDUserNameStart" Width="80"/></StackPanel>
+                    <CheckBox Tag="b:Tools.Azure.UseTerraform" Content="Usa Terraform" VerticalAlignment="Center"/>
+                  </WrapPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Utente tecnico"/><TextBox Tag="s:Tools.Azure.TechUser" ToolTip="Nome utente Entra ID per Get-AzOSDTechId"/></DockPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="TlAzTools" Content="Installa strumenti (Az, Bicep, Terraform)"/>
+                    <Button x:Name="TlAzConfig" Content="Crea infrastruttura Azure"/>
+                    <Button x:Name="TlAzTech" Content="ID tecnico"/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="CloudSecret (script in Azure Key Vault)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Salva uno script PowerShell come segreto di Key Vault: in WinPE la modalita' 'Script da Azure Key Vault' lo scarica ed esegue dopo l'accesso con codice dispositivo. Lo script non resta sulla chiavetta."/>
+                  <WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Key Vault" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.CloudSecret.VaultName" Width="160"/></StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Segreto" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.CloudSecret.Name" Width="160"/></StackPanel>
+                  </WrapPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Script"/><Button DockPanel.Dock="Right" x:Name="TlCsBrowse" Content="Sfoglia..." Margin="6,0,0,0"/><TextBox Tag="s:Tools.CloudSecret.File"/></DockPanel>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="TlCsSet" Content="Carica script in Key Vault"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+
+              <GroupBox Header="OSDCloud Live e Sandbox (da qualsiasi WinPE)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Da un WinPE con rete (anche MDT con F8 o ConfigMgr), in PowerShell. Utili per provare un modello senza creare supporti."/>
+                  <ComboBox x:Name="TlLiveCmd" IsEditable="True" IsReadOnly="True" FontFamily="Consolas"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="TlLiveCopy" Content="Copia comando"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ SEQUENZE DI ATTIVITA' ============ -->
+          <DockPanel x:Name="PgTS" Visibility="Collapsed" Margin="24,18,24,12">
+            <StackPanel DockPanel.Dock="Top">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Sequenze di attivita'"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Come in MDT: ogni sequenza sceglie il sistema operativo, i profili di applicazioni e driver, la migrazione dei dati utente e l'unione al dominio. Con piu' sequenze attive il wizard sul PC chiede quale eseguire. Tipo 'Cattura' crea un'immagine di riferimento (WIM) da un PC preparato con sysprep."/>
+            </StackPanel>
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="90"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="1.3*" MinHeight="110"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <DataGrid x:Name="TsGrid" Grid.Row="1" CanUserSortColumns="False" SelectionMode="Single">
+                <DataGrid.Columns>
+                  <DataGridCheckBoxColumn Header="Attiva" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="45"/>
+                  <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60"/>
+                  <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="170"/>
+                  <DataGridComboBoxColumn x:Name="TsTypeCol" Header="Tipo" SelectedItemBinding="{Binding Type}" Width="70"/>
+                  <DataGridComboBoxColumn x:Name="TsOsCol" Header="Sistema operativo" SelectedItemBinding="{Binding OS}" Width="120"/>
+                  <DataGridComboBoxColumn x:Name="TsAppsCol" Header="Profilo app" SelectedItemBinding="{Binding AppsProfile}" Width="95"/>
+                  <DataGridComboBoxColumn x:Name="TsDrvCol" Header="Profilo driver" SelectedItemBinding="{Binding DriversProfile}" Width="95"/>
+                  <DataGridCheckBoxColumn Header="Dati utente" Binding="{Binding UserState, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                  <DataGridCheckBoxColumn Header="Dominio" Binding="{Binding DomainJoin, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                  <DataGridTextColumn Header="Descrizione" Binding="{Binding Description}" Width="*"/>
+                </DataGrid.Columns>
+              </DataGrid>
+              <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,6,0,0">
+                <Button x:Name="TsNew" Content="Nuova sequenza"/>
+                <Button x:Name="TsCopy" Content="Duplica"/>
+                <Button x:Name="TsRemove" Content="Rimuovi"/>
+                <TextBlock Style="{StaticResource PageDesc}" Margin="12,4,0,0" Text="Sistema operativo 'project' = quello della pagina Sistemi operativi (catalogo, WIM o URL)."/>
+              </StackPanel>
+              <TextBlock x:Name="TsStepsTitle" Grid.Row="3" FontWeight="SemiBold" Margin="0,14,0,4" Text="Passi della sequenza selezionata"/>
+              <DataGrid x:Name="TsStepGrid" Grid.Row="4" CanUserSortColumns="False">
+                <DataGrid.Columns>
+                  <DataGridCheckBoxColumn Header="Attivo" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="45"/>
+                  <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="150"/>
+                  <DataGridComboBoxColumn x:Name="TsPhaseCol" Header="Fase" SelectedItemBinding="{Binding Phase}" Width="95"/>
+                  <DataGridComboBoxColumn x:Name="TsStepTypeCol" Header="Tipo" SelectedItemBinding="{Binding Type}" Width="75"/>
+                  <DataGridTextColumn Header="Script (in OSDCloud\) o comando" Binding="{Binding Value}" Width="*"/>
+                  <DataGridTextColumn Header="Condizione" Binding="{Binding Condition}" Width="170"/>
+                  <DataGridCheckBoxColumn Header="Continua se errore" Binding="{Binding ContinueOnError, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                </DataGrid.Columns>
+              </DataGrid>
+              <StackPanel Grid.Row="5" Margin="0,6,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="TsStepAdd" Content="Aggiungi passo"/>
+                  <Button x:Name="TsStepScript" Content="Aggiungi script..."/>
+                  <Button x:Name="TsStepRemove" Content="Rimuovi"/>
+                  <Button x:Name="TsStepUp" Content="Su"/>
+                  <Button x:Name="TsStepDown" Content="Giu'"/>
+                  <Button x:Name="TsStepCond" Content="Condizione..." ToolTip="Quando eseguire il passo selezionato: sempre, oppure solo se e' scelta un'app, per produttore, modello o nome del PC"/>
+                </StackPanel>
+                <TextBlock Style="{StaticResource PageDesc}" Margin="0,6,0,0" Text="Fasi: PreInstall (WinPE, prima di cancellare il disco), PostInstall (WinPE, Windows applicato su C:), FirstBoot (SYSTEM, prima dell'accesso), Desktop (utente, dopo le applicazioni). Per far partire un passo solo in certi casi (app scelta nel wizard, produttore, modello, nome del PC) selezionalo e premi Condizione..."/>
+              </StackPanel>
+            </Grid>
+          </DockPanel>
+
+          <!-- ============ PROFILI DI SELEZIONE ============ -->
+          <ScrollViewer x:Name="PgProfiles" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Profili di selezione"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Come i Selection Profiles di MDT: gruppi di applicazioni e cartelle driver che una sequenza di attivita' puo' usare. Valori separati da punto e virgola, caratteri jolly ammessi (* = tutto). Applicazioni: Id del catalogo. Driver: nome della cartella in Drivers."/>
+              <DataGrid x:Name="ProfGrid" Height="240" CanUserSortColumns="False">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="160"/>
+                  <DataGridTextColumn Header="Applicazioni (Id)" Binding="{Binding Apps}" Width="*"/>
+                  <DataGridTextColumn Header="Driver (cartelle)" Binding="{Binding Drivers}" Width="*"/>
+                </DataGrid.Columns>
+              </DataGrid>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="ProfNew" Content="Nuovo profilo"/>
+                <Button x:Name="ProfPickApps" Content="Scegli applicazioni..."/>
+                <Button x:Name="ProfPickDrivers" Content="Scegli driver..."/>
+                <Button x:Name="ProfRemove" Content="Rimuovi"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ DOMINIO E DATI UTENTE ============ -->
+          <ScrollViewer x:Name="PgDomain" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Dominio e dati utente"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Unione a un dominio Active Directory, migrazione dei dati utente con USMT e cattura di immagini di riferimento. Valgono per le sequenze di attivita' che le attivano."/>
+              <GroupBox Header="Unione al dominio">
+                <StackPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Metodo"/>
+                    <ComboBox Tag="c:DomainJoin.Mode" Width="420" HorizontalAlignment="Left">
+                      <ComboBoxItem Tag="None" Content="Nessuno (gruppo di lavoro, Autopilot o .ppkg)"/>
+                      <ComboBoxItem Tag="Unattend" Content="Credenziali chieste sul PC (unattend, serve la rete verso un DC)"/>
+                      <ComboBoxItem Tag="Offline" Content="Offline con djoin /provision (nessuna password sul PC)"/>
+                    </ComboBox>
+                  </DockPanel>
+                  <DockPanel Uid="vis:DomainJoin.Mode!=None" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Dominio (FQDN)"/><TextBox Tag="s:DomainJoin.Domain" ToolTip="es. contoso.local"/></DockPanel>
+                  <DockPanel Uid="vis:DomainJoin.Mode!=None" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Unita' organizzativa"/><TextBox Tag="s:DomainJoin.OU" ToolTip="es. OU=Workstations,DC=contoso,DC=local (vuoto = Computers)"/></DockPanel>
+                  <DockPanel Uid="vis:DomainJoin.Mode=Unattend" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Account predefinito"/><TextBox Tag="s:DomainJoin.Account" ToolTip="Proposto nel wizard (DOMINIO\utente). La password viene chiesta sul PC e non viene salvata."/></DockPanel>
+                  <TextBlock Uid="vis:DomainJoin.Mode=Unattend" Style="{StaticResource Hint}" Text="La password viene chiesta nel wizard, resta solo in memoria in WinPE e nell'unattend di Windows, che viene cancellato al primo avvio. Usa un account con il solo diritto di aggiungere computer."/>
+                  <StackPanel Uid="vis:DomainJoin.Mode=Offline">
+                    <TextBlock Style="{StaticResource Hint}" Text="Esegui djoin su un PC del dominio con un account autorizzato: un file per nome PC in Config\DomainJoin. Il wizard usa il file del nome digitato. I file contengono il segreto dell'account computer: tienili riservati."/>
+                    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nomi dei PC"/><TextBox x:Name="DjNames" Tag="s:DomainJoin.ProvisionNames" ToolTip="Nomi separati da virgola o spazio"/></DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="190,4,0,0">
+                      <Button x:Name="DjProvision" Content="Crea file di provisioning (djoin)"/>
+                      <Button x:Name="DjOpen" Content="Apri cartella"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DjList" Style="{StaticResource Hint}"/>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Dati utente (USMT)">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Scenario 'Refresh' di MDT: in WinPE scanstate salva documenti e impostazioni del Windows esistente nella cartella OSDCloud\UserState della chiavetta o della share; al primo avvio loadstate li ripristina. Serve USMT del Windows ADK copiato nel workspace."/>
+                  <WrapPanel>
+                    <CheckBox Tag="b:UserState.Docs" Content="Documenti e profili (MigDocs.xml)"/>
+                    <CheckBox Tag="b:UserState.Apps" Content="Impostazioni delle applicazioni (MigApp.xml)"/>
+                    <CheckBox Tag="b:UserState.ExcludeLocal" Content="Solo account di dominio (esclude gli utenti locali)"/>
+                  </WrapPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Opzioni aggiuntive"/><TextBox Tag="s:UserState.Extra" ToolTip="Parametri scanstate in piu', es. /i:MigUser.xml /ue:*\Admin"/></DockPanel>
+                  <StackPanel Orientation="Horizontal" Margin="190,4,0,0">
+                    <Button x:Name="UsCopy" Content="Copia USMT dall'ADK nel workspace"/>
+                  </StackPanel>
+                  <TextBlock x:Name="UsState" Style="{StaticResource Hint}"/>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Cattura dell'immagine di riferimento">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Come la sequenza 'Sysprep and Capture' di MDT: prepara un PC o una VM di riferimento, esegui sysprep /generalize /oobe /shutdown, avvia dalla chiavetta e scegli una sequenza di tipo Cattura. Il WIM va in OSDCloud\Captures; poi importalo in Sistemi operativi."/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome predefinito"/><TextBox Tag="s:Capture.Name"/></DockPanel>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Compressione"/>
+                    <ComboBox Tag="c:Capture.Compression" Width="200" HorizontalAlignment="Left">
+                      <ComboBoxItem Tag="max" Content="Massima"/>
+                      <ComboBoxItem Tag="fast" Content="Veloce"/>
+                      <ComboBoxItem Tag="none" Content="Nessuna"/>
+                    </ComboBox>
+                  </DockPanel>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ DEPLOYMENT SHARE E RETE ============ -->
+          <ScrollViewer x:Name="PgShare" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Deployment share e rete"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Installazione dalla rete come con MDT: i contenuti del workspace vengono pubblicati in una cartella condivisa e l'immagine di avvio (boot.wim) puo' essere aggiunta a WDS per l'avvio PXE. Se all'avvio non trova la chiavetta, WinPE collega la share (chiede utente e password) e avvia il wizard da li'."/>
+              <GroupBox Header="Deployment share">
+                <StackPanel>
+                  <CheckBox Tag="b:Share.Enabled" Content="Usa una deployment share in rete"/>
+                  <StackPanel Uid="ena:Share.Enabled=True">
+                    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Percorso di rete (UNC)"/><TextBox Tag="s:Share.Unc" ToolTip="es. \\server\OSDCloudShare$ (usato da WinPE e per la pubblicazione)"/></DockPanel>
+                    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Cartella locale (opzionale)"/><TextBox Tag="s:Share.LocalPath" ToolTip="Se la share e' su questo PC: es. D:\OSDCloudShare. DeployBench crea la condivisione SMB."/></DockPanel>
+                    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome condivisione"/><TextBox Tag="s:Share.ShareName" Width="220" HorizontalAlignment="Left"/></DockPanel>
+                    <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Account di deploy"/><TextBox Tag="s:Share.UserName" ToolTip="DOMINIO\utente con lettura sulla share e scrittura in Monitoring, UserState, Captures, Logs. La password viene chiesta in WinPE."/></DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="190,6,0,0">
+                      <Button x:Name="ShPublish" Content="Pubblica / aggiorna share"/>
+                      <Button x:Name="ShOpen" Content="Apri share"/>
+                    </StackPanel>
+                  </StackPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Avvio da rete (WDS / PXE)">
+                <StackPanel IsEnabled="True">
+                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Dopo una Build completa, aggiungi Media\sources\boot.wim come immagine di avvio di Windows Deployment Services. Esegui su un server WDS (ruolo installato) o copia il comando mostrato nel registro. Per PXE senza WDS puoi usare lo stesso boot.wim con iPXE/wimboot."/>
+                  <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome immagine WDS"/><TextBox Tag="s:Share.WdsImageName" ToolTip="Vuoto = DeployBench - nome progetto"/></DockPanel>
+                  <StackPanel Orientation="Horizontal" Margin="190,6,0,0"><Button x:Name="ShWds" Content="Aggiungi boot.wim a WDS"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Header="Monitoraggio">
+                <StackPanel>
+                  <CheckBox Tag="b:Monitoring.Enabled" Content="I PC scrivono lo stato del deploy in OSDCloud\Monitoring (chiavetta o share)"/>
+                  <TextBlock Style="{StaticResource Hint}" Margin="0" Text="Lo stato si vede nella pagina Monitoraggio. Con la share, i PC devono poter scrivere nella cartella Monitoring."/>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ MONITORAGGIO ============ -->
+          <DockPanel x:Name="PgMonitor" Visibility="Collapsed" Margin="24,18,24,12">
+            <StackPanel DockPanel.Dock="Top">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Monitoraggio"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Stato dei deploy letto da OSDCloud\Monitoring della deployment share e delle chiavette collegate. Aggiornamento automatico ogni 30 secondi mentre la pagina e' aperta."/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button x:Name="MonRefresh" Content="Aggiorna"/>
+                <Button x:Name="MonOpen" Content="Apri cartella"/>
+                <Button x:Name="MonClear" Content="Rimuovi completati"/>
+                <TextBlock x:Name="MonInfo" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+              </StackPanel>
+            </StackPanel>
+            <DataGrid x:Name="MonGrid" IsReadOnly="True" SelectionMode="Single">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Nome PC" Binding="{Binding ComputerName}" Width="110"/>
+                <DataGridTextColumn Header="Seriale" Binding="{Binding Serial}" Width="110"/>
+                <DataGridTextColumn Header="Modello" Binding="{Binding Model}" Width="150"/>
+                <DataGridTextColumn Header="Sequenza" Binding="{Binding TaskSequence}" Width="110"/>
+                <DataGridTextColumn Header="Fase" Binding="{Binding Phase}" Width="80"/>
+                <DataGridTextColumn Header="Passo" Binding="{Binding Step}" Width="*"/>
+                <DataGridTextColumn Header="Stato" Binding="{Binding Status}" Width="80"/>
+                <DataGridTextColumn Header="Inizio" Binding="{Binding Started}" Width="120"/>
+                <DataGridTextColumn Header="Aggiornato" Binding="{Binding Updated}" Width="120"/>
+                <DataGridTextColumn Header="Messaggio" Binding="{Binding Message}" Width="160"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+        </Grid>
+      </DockPanel>
+
+      <!-- Pannello attivita' -->
+      <GridSplitter Grid.Row="1" Grid.ColumnSpan="5" Height="5" HorizontalAlignment="Stretch" Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"/>
+      <DockPanel Grid.Row="2" Grid.ColumnSpan="5">
+        <Border DockPanel.Dock="Top" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" Padding="8,3">
+          <DockPanel>
+            <TextBlock Text="Attivita'" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <TextBlock x:Name="JobTitle" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="JobOpenLog" Content="Apri log" MinWidth="60" MinHeight="20" Padding="8,0"/>
+              <Button x:Name="JobClear" Content="Pulisci" MinWidth="60" MinHeight="20" Padding="8,0"/>
+              <Button x:Name="JobToggle" Content="Nascondi" MinWidth="60" MinHeight="20" Padding="8,0" Margin="0"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <TextBox x:Name="JobLog" IsReadOnly="True" FontFamily="Consolas" FontSize="11.5" BorderThickness="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"/>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>
