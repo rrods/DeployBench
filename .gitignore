@@ -1,0 +1,13 @@
+*.log
+*.exit
+Logs/
+
+dist/
+DeployBench.exe
+
+# progetti e segreti che non devono finire nel repository
+studio.json
+*.zip
+Config/DomainJoin/
+*.ppkg
+Wi-Fi*.xml
