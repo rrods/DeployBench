@@ -85,7 +85,7 @@ Cosa controlla DeployBench:
 - Hyper-V: facoltativo, per i test in VM.
 - PowerShell 7, modulo OSDCloud nuovo, MDT/DaRT: facoltativi.
 
-Quando hai un progetto, lo stesso elenco è in cima alla pagina **Panoramica** (**Prerequisiti**):
+Quando hai un progetto, lo stesso elenco è in fondo alla pagina **Panoramica** (**Prerequisiti di questo PC**):
 
 ![Prerequisiti](images/02-prerequisites.jpg)
 
@@ -107,7 +107,7 @@ chiavetta: impostazioni, applicazioni, driver e, se vuoi, Windows stesso. Come l
 tutto il deploy; l'**ISO** si genera dal progetto ogni volta che serve.
 
 - **File > Nuovo progetto (procedura guidata)**: crea il progetto e percorre le pagine principali con Avanti/Indietro
-  (come il wizard di MDT); l'ultimo passo è la pagina **Supporti**, dove si crea l'ISO.
+  (come il wizard di MDT); l'ultimo passo è la pagina **Crea l'ISO e prova**, dove si crea l'ISO.
 - **File > Nuovo progetto (vuoto)**: crea il progetto e lascia libera la navigazione fra le pagine.
 
 Basta scrivere il nome (per esempio `Lab` o il nome della tua azienda): il progetto viene creato in
@@ -120,7 +120,7 @@ Il progetto si salva con **Ctrl+S** e alla chiusura.
 
 1. **Verifica progetto** controlla le impostazioni prima della build.
 2. Qui compaiono i risultati. Gli **errori in rosso** bloccano la build. Gli **avvisi** sono solo consigli.
-3. **Vai a Supporti** porta alla pagina della build.
+3. **Vai a Crea l'ISO** porta alla pagina della build.
 
 ### Portare un progetto su un altro PC
 
@@ -150,15 +150,16 @@ cartella `Drivers` nel workspace (pagina **Driver** > **Rileggi cartella Drivers
 
 ## 5. Le pagine
 
-La finestra ricalca la console di MDT: albero a sinistra, riquadro **Azioni** a destra (vedi
-[sezione 14](#14-funzioni-in-stile-mdt)).
+La finestra ricalca la console di MDT: a sinistra l'albero delle pagine, divise in gruppi (**Progetto**, **Immagine di
+avvio**, **Contenuto**, **Deploy**, **Integrazioni**, **Supporti**); a destra, se lo attivi da **Visualizza > Riquadro
+azioni**, il riquadro **Azioni** con le azioni della pagina (vedi [sezione 14](#14-funzioni-in-stile-mdt)).
 
 | Pagina | A cosa serve |
 |---|---|
 | Panoramica | stato di template, workspace, configurazione, ISO; **Verifica progetto** segnala errori e incongruenze |
 | Applicazioni | installer eseguiti al primo accesso (exe, msi, ps1, Office); argomenti silenziosi rilevati da soli; ordine di installazione = ordine della tabella, si cambia con **▲ Su** / **▼ Giù** |
 | Sistemi operativi | Windows dal catalogo Microsoft, WIM personalizzato sulla chiavetta o WIM da URL; Windows offline; Windows importati |
-| Driver (Out-of-Box) | driver pack dei produttori (catalogo OSDCloud) e cartelle di driver per modello, riconosciute dal codice hardware |
+| Driver | driver pack dei produttori (catalogo OSDCloud) e cartelle di driver per modello, riconosciute dal codice hardware |
 | Sequenze di attività | ricette: quale Windows, quali app e driver, dati utente, dominio, passi personalizzati |
 | Profili di selezione, Dominio e dati utente, Deployment share e rete | funzioni in stile MDT, vedi [sezione 14](#14-funzioni-in-stile-mdt) |
 | Regole e wizard | domande del wizard in WinPE, nome PC, account, lingua, OOBE, modalità Audit, opzioni avanzate di OSDCloud |
@@ -168,7 +169,7 @@ La finestra ricalca la console di MDT: albero a sinistra, riquadro **Azioni** a 
 | Template WinPE | il WinPE di base creato dall'ADK: lingue, tastiera, WinRE (per il Wi-Fi), aggiornamento cumulativo, template pubblico senza DaRT |
 | Workspace | cartella del progetto: da template o da ISO |
 | Personalizzazione WinPE | driver in WinPE, moduli PowerShell, sfondo, Wi-Fi, **cosa parte all'avvio** |
-| Supporti | build, ISO, VM di prova in Hyper-V |
+| Crea l'ISO e prova | build, ISO, VM di prova in Hyper-V |
 | Strumenti avanzati | aggiornamento sul posto, supporto Windows, OSDCloudRE, Office, MDT, Azure, CloudSecret, Live |
 
 Ogni operazione lunga apre una **console separata** con l'output di OSDCloud (alcuni comandi chiedono conferme,
@@ -408,7 +409,7 @@ Si sceglie in **Personalizzazione WinPE > Avvio**.
 
 ## 8. Creare l'ISO
 
-Vai su **Supporti**, oppure premi **Build completa** nella barra degli strumenti.
+Vai su **Crea l'ISO e prova** (gruppo **Supporti**), oppure premi **Build completa** nella barra degli strumenti.
 
 ![Build](images/11-build.jpg)
 
@@ -471,7 +472,7 @@ il deploy funziona, ma USMT e catture richiedono la chiavetta o la deployment sh
    ripetono); **No, rimuovi tutto** cancella installer copiati, file del deploy e attività, e non chiede più nulla.
    I log in `C:\OSDCloud\Logs` restano.
 6. I log restano sul PC in `C:\Windows\Logs\DeployBench`. Durante il deploy DeployBench non scrive niente sulla chiavetta,
-   a meno che in **Supporti** spunti **Durante il deploy scrivi i log sulla chiavetta** (allora anche in
+   a meno che in **Crea l'ISO e prova** spunti **Durante il deploy scrivi i log sulla chiavetta** (allora anche in
    `OSDCloud\Logs\<nome PC>` e `OSDCloudLogs\<seriale>`).
 
 ## 11. Driver per ogni modello di PC
@@ -560,7 +561,7 @@ Nella pagina **Strumenti avanzati**:
 `Update-OSDCloudWorkspace` non esiste nel modulo OSD v1 (la pagina della documentazione è vuota). Per aggiornare WinPE
 (nuovo ADK, nuovo template) si riesegue `New-OSDCloudWorkspace` sul workspace esistente: OSDCloud rispecchia solo
 `Media` dal template e lascia Config, Apps, Drivers, OS, DriverPacks e PowerShell. In DeployBench: pagina **Workspace** >
-**Crea / aggiorna workspace**, poi **Supporti > Build completa** (riapplica `Edit-OSDCloudWinPE`) e riscrivi la chiavetta
+**Crea / aggiorna workspace**, poi **Crea l'ISO e prova > Build completa** (riapplica `Edit-OSDCloudWinPE`) e riscrivi la chiavetta
 dall'ISO con Rufus.
 
 ### Prova completa automatica (Hyper-V)
@@ -577,9 +578,9 @@ Risultati in `<workspace>\Logs\E2E\<data>`: `Riepilogo.csv`, trascrizione e uno 
 
 ## 14. Funzioni in stile MDT
 
-La finestra ricalca la console di MDT (Deployment Workbench): albero a sinistra (*Deployment share* con Applicazioni,
-Sistemi operativi, Driver (Out-of-Box), Sequenze di attività, Configurazione avanzata, Immagine di avvio, Supporti), riquadro **Azioni** a destra con le azioni della pagina, menu *Azione* e *Visualizza*, barra con
-Indietro/Avanti, Aggiorna (F5), Salva, Verifica, Sincronizza, Build, Guida.
+La finestra ricalca la console di MDT (Deployment Workbench): albero a sinistra con le pagine in gruppi (*Progetto*,
+*Immagine di avvio*, *Contenuto* con Sistemi operativi, Driver e Applicazioni, *Deploy* con Regole, Script, Sequenze di attività e Profili di selezione, *Integrazioni*, *Supporti*), riquadro **Azioni** a destra con le azioni della pagina (si attiva da **Visualizza > Riquadro azioni**), menu *Azione* e *Visualizza*, barra con
+Pagina precedente/successiva, Aggiorna (F5), Salva, Verifica, Build, Guida (la sincronizzazione è in **Strumenti**).
 
 | MDT | DeployBench |
 |---|---|

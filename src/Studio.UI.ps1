@@ -4,6 +4,11 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 . (Join-Path $script:StudioRoot 'payload\Studio\Studio.Common.ps1')
 
 $xaml = [xml](Get-Content (Join-Path $PSScriptRoot 'MainWindow.xaml') -Raw -Encoding UTF8)
+# Tema (colori, misure, stili): Theme.xaml entra nelle risorse della finestra prima del caricamento,
+# cosi' le pagine lo usano con StaticResource; i dialog lo ricevono da Set-StudioDialogStyle
+$theme = [xml](Get-Content (Join-Path $PSScriptRoot 'Theme.xaml') -Raw -Encoding UTF8)
+$winRes = $xaml.DocumentElement.ChildNodes | Where-Object { $_.LocalName -eq 'Window.Resources' } | Select-Object -First 1
+foreach ($n in @($theme.DocumentElement.ChildNodes)) { if ($n.NodeType -eq 'Element') { [void]$winRes.AppendChild($xaml.ImportNode($n, $true)) } }
 $Win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $UI = @{}
 foreach ($n in $xaml.SelectNodes("//*")) {
@@ -639,7 +644,7 @@ function Update-AppInfo {
     foreach ($r in $script:Tables.Apps.Rows) { if ($r.RowState -eq 'Deleted') { continue }; $n++; if (-not (Get-ChildItem (Join-Path $ws "Apps\$($r.Check)") -ErrorAction SilentlyContinue)) { $miss += $r.Name } }
     $size = (Get-ChildItem "$ws\Apps" -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
     $UI.AppInfo.Text = (Tr "$n applicazioni, $(Format-Size ([double]$size)) in Apps.") + $(if ($miss.Count) { "  " + (Tr "File mancanti: {0}").Replace('{0}', ($miss -join ', ')) } else { '' })
-    $UI.AppInfo.Foreground = if ($miss.Count) { $Win.FindResource('BrError') } else { [System.Windows.SystemColors]::ControlTextBrush }
+    $UI.AppInfo.Foreground = if ($miss.Count) { $Win.FindResource('BrError') } else { $Win.FindResource('BrText') }
 }
 
 $script:LocalDevice = $null
@@ -947,15 +952,15 @@ $ShowScript = {
     if (-not $script:Project) { return }
     Export-Bindings
     $w = New-Object System.Windows.Window
-    $w.Title = (Tr 'Script PowerShell equivalente'); $w.Width = 900; $w.Height = 560; $w.Owner = $Win; $w.WindowStartupLocation = 'CenterOwner'
+    $w.Title = (Tr 'Script PowerShell equivalente'); $w.Width = 900; $w.Height = 560; $w.Owner = $Win; $w.WindowStartupLocation = 'CenterOwner'; $w.FontFamily = 'Segoe UI'; $w.FontSize = 13; $w.ShowInTaskbar = $false; Set-StudioDialogStyle $w
     $dp = New-Object System.Windows.Controls.DockPanel
     $bar = New-Object System.Windows.Controls.StackPanel; $bar.Orientation = 'Horizontal'; $bar.Margin = '8'
     [System.Windows.Controls.DockPanel]::SetDock($bar, 'Bottom')
     $tb = New-Object System.Windows.Controls.TextBox
     $tb.Text = Get-StudioFullScript $script:Project; $tb.FontFamily = 'Consolas'; $tb.IsReadOnly = $true; $tb.VerticalScrollBarVisibility = 'Auto'; $tb.HorizontalScrollBarVisibility = 'Auto'
-    $b1 = New-Object System.Windows.Controls.Button; $b1.Content = (Tr 'Copia'); $b1.Margin = '0,0,6,0'; $b1.Padding = '12,3'
+    $b1 = New-Object System.Windows.Controls.Button; $b1.Content = (Tr 'Copia')
     $b1.Add_Click({ [System.Windows.Clipboard]::SetText($tb.Text) }.GetNewClosure())
-    $b2 = New-Object System.Windows.Controls.Button; $b2.Content = (Tr 'Salva come .ps1...'); $b2.Padding = '12,3'
+    $b2 = New-Object System.Windows.Controls.Button; $b2.Content = (Tr 'Salva come .ps1...')
     $b2.Add_Click({ $d = New-Object Microsoft.Win32.SaveFileDialog; $d.Filter = 'PowerShell|*.ps1'; $d.FileName = 'Build-OSDCloud.ps1'; if ($d.ShowDialog()) { [IO.File]::WriteAllText($d.FileName, $tb.Text, (New-Object Text.UTF8Encoding($true))) } }.GetNewClosure())
     [void]$bar.Children.Add($b1); [void]$bar.Children.Add($b2)
     [void]$dp.Children.Add($bar); [void]$dp.Children.Add($tb)
@@ -1304,7 +1309,7 @@ function Show-AppDetails($rv) {
    <Button x:Name="AdCancel" Content="Annulla" MinWidth="90" IsCancel="True"/>
  </StackPanel>
  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18,14,18,0">
-  <TextBlock x:Name="AdTitle" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,12"/>
+  <TextBlock x:Name="AdTitle" Style="{DynamicResource DialogTitle}" Margin="0,0,0,12"/>
   <Grid>
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <StackPanel Grid.Column="0" Margin="0,0,10,0">
@@ -1313,9 +1318,9 @@ function Show-AppDetails($rv) {
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Gruppo" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdGroup"/></DockPanel>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Tipo" Width="140" VerticalAlignment="Center"/><ComboBox x:Name="AdType" Width="100" HorizontalAlignment="Left"/></DockPanel>
      <DockPanel Margin="0,0,0,2"><TextBlock Text="Cartella" Width="140" VerticalAlignment="Center"/><Button x:Name="AdOpenDir" DockPanel.Dock="Right" Content="Apri" Padding="8,0" Margin="6,0,0,0"/><TextBox x:Name="AdFolder"/></DockPanel>
-     <TextBlock Margin="140,0,0,6" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Sotto Apps\ nel progetto e sulla chiavetta."/>
+     <TextBlock Margin="140,0,0,6" Style="{DynamicResource DialogHint}" Text="Sotto Apps\ nel progetto e sulla chiavetta."/>
      <DockPanel Margin="0,0,0,2"><TextBlock Text="File da eseguire" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdCheck"/></DockPanel>
-     <TextBlock Margin="140,0,0,6" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Relativo ad Apps (es. VLC\*.exe). Per ps1: lo script."/>
+     <TextBlock Margin="140,0,0,6" Style="{DynamicResource DialogHint}" Text="Relativo ad Apps (es. VLC\*.exe). Per ps1: lo script."/>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Argomenti" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdArgs" FontFamily="Consolas"/></DockPanel>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Id" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdId" Width="160" HorizontalAlignment="Left"/></DockPanel>
      <CheckBox x:Name="AdDefault" Content="Gia' spuntata nel wizard (Predefinita)" Margin="0,2,0,2"/>
@@ -1324,20 +1329,20 @@ function Show-AppDetails($rv) {
      <DockPanel Margin="0,0,0,4"><TextBlock Text="Timeout (min)" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdTimeout" Width="60" HorizontalAlignment="Left"/></DockPanel>
      <CheckBox x:Name="AdSoft" Content="Timeout morbido: allo scadere si prosegue senza errore" Margin="0,2,0,6"/>
      <CheckBox x:Name="AdConsole" Content="Mostra la finestra di PowerShell (solo ps1)"/>
-     <TextBlock Margin="22,0,0,2" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Utile per script che chiedono qualcosa; senza spunta lo script gira nascosto."/>
+     <TextBlock Margin="22,0,0,2" Style="{DynamicResource DialogHint}" Text="Utile per script che chiedono qualcosa; senza spunta lo script gira nascosto."/>
     </StackPanel></GroupBox>
    </StackPanel>
    <StackPanel Grid.Column="1" Margin="10,0,0,0">
     <GroupBox Header="Disco e spazio" Margin="0,0,0,8"><StackPanel Margin="6,6,6,4">
      <CheckBox x:Name="AdDestAsk" Content="Chiedi nel wizard su quale disco installarla" Margin="0,0,0,2"/>
-     <TextBlock Margin="22,0,0,6" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Solo se il PC ha piu' dischi; altrimenti va sul disco di Windows."/>
+     <TextBlock Margin="22,0,0,6" Style="{DynamicResource DialogHint}" Text="Solo se il PC ha piu' dischi; altrimenti va sul disco di Windows."/>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Sottocartella" Width="120" VerticalAlignment="Center"/><TextBox x:Name="AdDestPath"/></DockPanel>
      <DockPanel Margin="0,0,0,2"><TextBlock Text="Spazio (GB)" Width="120" VerticalAlignment="Center"/><TextBox x:Name="AdSize" Width="70" HorizontalAlignment="Left"/></DockPanel>
-     <TextBlock x:Name="AdSizeTip" Margin="120,0,0,2" Foreground="#FF5F6670" TextWrapping="Wrap"/>
+     <TextBlock x:Name="AdSizeTip" Margin="120,0,0,2" Style="{DynamicResource DialogHint}"/>
     </StackPanel></GroupBox>
     <GroupBox Header="Verifica dopo l'installazione" Margin="0,0,0,8"><StackPanel Margin="6,6,6,4">
      <TextBox x:Name="AdVerify" FontFamily="Consolas" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50"/>
-     <TextBlock Margin="0,4,0,0" Foreground="#FF5F6670" TextWrapping="Wrap" Text="File che devono esistere alla fine, uno per riga: se ne manca uno l'app risulta non installata."/>
+     <TextBlock Margin="0,4,0,0" Style="{DynamicResource DialogHint}" Text="File che devono esistere alla fine, uno per riga: se ne manca uno l'app risulta non installata."/>
     </StackPanel></GroupBox>
     <GroupBox Header="Variabili disponibili"><StackPanel x:Name="AdVars" Margin="6,6,6,2"/></GroupBox>
    </StackPanel>
@@ -1729,7 +1734,7 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
    <Button x:Name="CdCancel" Content="Annulla" MinWidth="90" IsCancel="True"/>
  </StackPanel>
  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18,14,18,0">
-  <TextBlock x:Name="CdTitle" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,12"/>
+  <TextBlock x:Name="CdTitle" Style="{DynamicResource DialogTitle}" Margin="0,0,0,12"/>
   <Grid>
    <Grid.ColumnDefinitions><ColumnDefinition Width="540"/><ColumnDefinition x:Name="CdRightCol" Width="440"/></Grid.ColumnDefinitions>
    <StackPanel Grid.Column="0">
@@ -1754,7 +1759,7 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
   </StackPanel>
   <RadioButton x:Name="CdAdv" GroupName="cd" Content="Espressione PowerShell (avanzato):" Margin="0,0,0,4"/>
   <TextBox x:Name="CdExpr" FontFamily="Consolas" Margin="22,0,0,4" TextWrapping="Wrap"/>
-  <TextBlock Margin="22,0,0,8" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Variabili: $Apps, $Manufacturer, $Model, $Serial, $ComputerName. Esempio: $Apps -contains 'MobaXterm' -and $Manufacturer -like '*HP*'"/>
+  <TextBlock Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Variabili: $Apps, $Manufacturer, $Model, $Serial, $ComputerName. Esempio: $Apps -contains 'MobaXterm' -and $Manufacturer -like '*HP*'"/>
    </StackPanel>
    <StackPanel x:Name="CdRight" Grid.Column="1" Margin="20,0,0,0">
   <GroupBox x:Name="CdOrderBox" Header="Momento, rispetto alle app" Margin="0,0,0,8">
@@ -1763,11 +1768,11 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
     <RadioButton x:Name="CdOrdStart" GroupName="ord" Content="Prima di tutte le app" Margin="0,0,0,6"/>
     <DockPanel Margin="0,0,0,6"><RadioButton x:Name="CdOrdBefore" GroupName="ord" Content="Subito prima di:" Width="200" VerticalAlignment="Center"/><ComboBox x:Name="CdOrdBeforeApp"/></DockPanel>
     <DockPanel Margin="0,0,0,6"><RadioButton x:Name="CdOrdAfter" GroupName="ord" Content="Subito dopo:" Width="200" VerticalAlignment="Center"/><ComboBox x:Name="CdOrdAfterApp"/></DockPanel>
-    <TextBlock Foreground="#FF5F6670" TextWrapping="Wrap" Text="Se quell'app non viene installata (non scelta nel wizard), lo script parte dopo tutte le app."/>
+    <TextBlock Style="{DynamicResource DialogHint}" Text="Se quell'app non viene installata (non scelta nel wizard), lo script parte dopo tutte le app."/>
    </StackPanel>
   </GroupBox>
   <CheckBox x:Name="CdConsole" Content="Mostra la finestra di PowerShell mentre lo script gira" Margin="0,2,0,2"/>
-  <TextBlock x:Name="CdConsoleTip" Margin="22,0,0,8" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Senza spunta lo script gira senza console: le sue finestre si vedono lo stesso e l'output va in Apps.log."/>
+  <TextBlock x:Name="CdConsoleTip" Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Senza spunta lo script gira senza console: le sue finestre si vedono lo stesso e l'output va in Apps.log."/>
   <GroupBox x:Name="CdFilesBox" Header="File allegati allo script" Margin="0,4,0,8">
    <StackPanel Margin="6,6,6,4">
     <DockPanel>
@@ -1778,13 +1783,13 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
      </StackPanel>
      <ListBox x:Name="CdFiles" Height="96" SelectionMode="Extended"/>
     </DockPanel>
-    <TextBlock Foreground="#FF5F6670" TextWrapping="Wrap" Margin="0,4,0,0" Text="Vengono copiati nel progetto e sulla chiavetta. Lo script li trova nella cartella $env:DEPLOYBENCH_FILES, per esempio: Expand-Archive &quot;$env:DEPLOYBENCH_FILES\pacchetto.zip&quot; C:\Strumenti"/>
+    <TextBlock Style="{DynamicResource DialogHint}" Margin="0,4,0,0" Text="Vengono copiati nel progetto e sulla chiavetta. Lo script li trova nella cartella $env:DEPLOYBENCH_FILES, per esempio: Expand-Archive &quot;$env:DEPLOYBENCH_FILES\pacchetto.zip&quot; C:\Strumenti"/>
     <StackPanel x:Name="CdVars" Margin="0,8,0,0"/>
    </StackPanel>
   </GroupBox>
    </StackPanel>
   </Grid>
-  <Border Background="#FFEFF4FB" CornerRadius="4" Padding="10,8" Margin="0,4,0,0"><TextBlock x:Name="CdPreview" TextWrapping="Wrap"/></Border>
+  <Border Background="{DynamicResource BrAccentLight}" CornerRadius="4" Padding="10,8" Margin="0,4,0,0"><TextBlock x:Name="CdPreview" TextWrapping="Wrap"/></Border>
  </StackPanel></ScrollViewer>
  </DockPanel>
 </Window>
@@ -1925,8 +1930,8 @@ function Select-StudioSandboxApps([string]$What, [string]$Condition, [string]$Or
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="DeployBench" Width="520" Height="520" WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13">
   <DockPanel Margin="14">
-    <TextBlock x:Name="SaTitle" DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
-    <TextBlock x:Name="SaHelp" DockPanel.Dock="Top" Margin="0,6,0,8" TextWrapping="Wrap" Foreground="#FF5F6670"/>
+    <TextBlock x:Name="SaTitle" DockPanel.Dock="Top" Style="{DynamicResource DialogTitle}"/>
+    <TextBlock x:Name="SaHelp" DockPanel.Dock="Top" Margin="0,6,0,8" Style="{DynamicResource DialogHint}"/>
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
       <Button x:Name="SaOk" MinWidth="150" Padding="10,3" Margin="0,0,8,0"/>
       <Button x:Name="SaCancel" MinWidth="90" Padding="10,3" IsCancel="True"/>
@@ -1934,7 +1939,7 @@ function Select-StudioSandboxApps([string]$What, [string]$Condition, [string]$Or
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
       <Button x:Name="SaNone" Padding="10,2"/>
     </StackPanel>
-    <Border BorderBrush="#FFCDD3DB" BorderThickness="1" CornerRadius="4"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SaList" Margin="6"/></ScrollViewer></Border>
+    <Border BorderBrush="{DynamicResource BrBorder}" BorderThickness="1" CornerRadius="4"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SaList" Margin="6"/></ScrollViewer></Border>
   </DockPanel>
 </Window>
 '@)

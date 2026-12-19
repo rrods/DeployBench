@@ -1,236 +1,11 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="DeployBench" Width="1240" Height="820" MinWidth="900" MinHeight="540"
-        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Foreground="#FF1F2328"
-        Background="#FFF6F8FA" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource BrText}"
+        Background="{DynamicResource BrSurfaceAlt}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
-    <!-- Colori dell'interfaccia: gli stessi in finestra principale e dialog (Get-StudioStyles in Studio.UI.ps1) -->
-    <SolidColorBrush x:Key="BrAccent" Color="#FF2F6FB3"/>
-    <SolidColorBrush x:Key="BrAccentDark" Color="#FF245A94"/>
-    <SolidColorBrush x:Key="BrAccentLight" Color="#FFE3EDF9"/>
-    <SolidColorBrush x:Key="BrText" Color="#FF1F2328"/>
-    <SolidColorBrush x:Key="BrMuted" Color="#FF5F6670"/>
-    <SolidColorBrush x:Key="BrDisabled" Color="#FFA3A9B1"/>
-    <SolidColorBrush x:Key="BrBorder" Color="#FFCDD3DB"/>
-    <SolidColorBrush x:Key="BrBorderLight" Color="#FFE3E7EC"/>
-    <SolidColorBrush x:Key="BrSurface" Color="#FFFFFFFF"/>
-    <SolidColorBrush x:Key="BrSurfaceAlt" Color="#FFF6F8FA"/>
-    <SolidColorBrush x:Key="BrHover" Color="#FFEEF2F7"/>
-    <SolidColorBrush x:Key="BrPressed" Color="#FFE1E7EF"/>
-    <SolidColorBrush x:Key="BrOk" Color="#FF1E7D45"/>
-    <SolidColorBrush x:Key="BrWarn" Color="#FF9A6200"/>
-    <SolidColorBrush x:Key="BrError" Color="#FFB42318"/>
-
-    <!-- Sezioni: card bianca con titolo, al posto del riquadro inciso -->
-    <Style TargetType="GroupBox">
-      <Setter Property="Margin" Value="0,0,0,14"/>
-      <Setter Property="Padding" Value="14,8,14,12"/>
-      <Setter Property="Background" Value="{StaticResource BrSurface}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource BrBorderLight}"/>
-      <Setter Property="HeaderTemplate">
-        <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="14"/></DataTemplate></Setter.Value>
-      </Setter>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="GroupBox">
-            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" SnapsToDevicePixels="True">
-              <DockPanel>
-                <ContentPresenter DockPanel.Dock="Top" Margin="14,10,14,0" ContentSource="Header" RecognizesAccessKey="True"/>
-                <ContentPresenter Margin="{TemplateBinding Padding}"/>
-              </DockPanel>
-            </Border>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="PageTitle" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="20"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Margin" Value="0,0,0,4"/>
-    </Style>
-    <Style x:Key="PageDesc" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource BrMuted}"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="Margin" Value="0,0,0,14"/>
-    </Style>
-    <Style x:Key="Hint" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource BrMuted}"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="Margin" Value="190,0,0,6"/>
-    </Style>
-    <Style x:Key="Lbl" TargetType="TextBlock">
-      <Setter Property="Width" Value="190"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-    <Style x:Key="Row" TargetType="DockPanel">
-      <Setter Property="Margin" Value="0,3"/>
-      <Setter Property="LastChildFill" Value="True"/>
-    </Style>
-    <Style TargetType="TextBox">
-      <Setter Property="Padding" Value="4,2"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="MinHeight" Value="26"/>
-      <Setter Property="BorderBrush" Value="{StaticResource BrBorder}"/>
-    </Style>
-    <Style TargetType="ComboBox">
-      <Setter Property="MinHeight" Value="26"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-    <!-- Pulsanti: secondario (predefinito) e primario (una sola azione principale per pagina o dialog) -->
-    <Style TargetType="Button">
-      <Setter Property="Padding" Value="12,3"/>
-      <Setter Property="MinWidth" Value="80"/>
-      <Setter Property="MinHeight" Value="28"/>
-      <Setter Property="Margin" Value="0,0,6,0"/>
-      <Setter Property="Background" Value="{StaticResource BrSurface}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource BrBorder}"/>
-      <Setter Property="Foreground" Value="{StaticResource BrText}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
-            </Border>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-      <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource BrHover}"/></Trigger>
-        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{StaticResource BrPressed}"/></Trigger>
-        <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{StaticResource BrAccent}"/></Trigger>
-        <Trigger Property="IsEnabled" Value="False">
-          <Setter Property="Foreground" Value="{StaticResource BrDisabled}"/>
-          <Setter Property="Background" Value="{StaticResource BrSurfaceAlt}"/>
-          <Setter Property="BorderBrush" Value="{StaticResource BrBorderLight}"/>
-        </Trigger>
-      </Style.Triggers>
-    </Style>
-    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="{StaticResource BrAccent}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource BrAccent}"/>
-      <Setter Property="Foreground" Value="White"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource BrAccentDark}"/></Trigger>
-        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{StaticResource BrAccentDark}"/></Trigger>
-        <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{StaticResource BrAccentDark}"/></Trigger>
-        <Trigger Property="IsEnabled" Value="False">
-          <Setter Property="Foreground" Value="White"/>
-          <Setter Property="Background" Value="{StaticResource BrDisabled}"/>
-          <Setter Property="BorderBrush" Value="{StaticResource BrDisabled}"/>
-        </Trigger>
-      </Style.Triggers>
-    </Style>
-    <!-- Caselle: il testo lungo va a capo invece di essere tagliato -->
-    <Style TargetType="CheckBox">
-      <Setter Property="Margin" Value="0,3,14,3"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="ContentTemplate">
-        <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap"/></DataTemplate></Setter.Value>
-      </Setter>
-    </Style>
-    <!-- Casella nelle tabelle: cambia con un solo clic (come negli Script) -->
-    <Style x:Key="GridCheck" TargetType="CheckBox">
-      <Setter Property="HorizontalAlignment" Value="Center"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="Margin" Value="0"/>
-    </Style>
-    <!-- Colonna Stato / Livello: colore secondo il valore (italiano e inglese) -->
-    <Style x:Key="StatusCell" TargetType="TextBlock">
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="{StaticResource BrMuted}"/>
-      <Style.Triggers>
-        <Trigger Property="Text" Value="OK"><Setter Property="Foreground" Value="{StaticResource BrOk}"/></Trigger>
-        <Trigger Property="Text" Value="Avviso"><Setter Property="Foreground" Value="{StaticResource BrWarn}"/></Trigger>
-        <Trigger Property="Text" Value="Warning"><Setter Property="Foreground" Value="{StaticResource BrWarn}"/></Trigger>
-        <Trigger Property="Text" Value="Da fare"><Setter Property="Foreground" Value="{StaticResource BrWarn}"/></Trigger>
-        <Trigger Property="Text" Value="To do"><Setter Property="Foreground" Value="{StaticResource BrWarn}"/></Trigger>
-        <Trigger Property="Text" Value="Errore"><Setter Property="Foreground" Value="{StaticResource BrError}"/></Trigger>
-        <Trigger Property="Text" Value="Error"><Setter Property="Foreground" Value="{StaticResource BrError}"/></Trigger>
-        <Trigger Property="Text" Value="Mancante"><Setter Property="Foreground" Value="{StaticResource BrError}"/></Trigger>
-        <Trigger Property="Text" Value="Missing"><Setter Property="Foreground" Value="{StaticResource BrError}"/></Trigger>
-      </Style.Triggers>
-    </Style>
-    <Style TargetType="DataGridColumnHeader">
-      <Setter Property="Background" Value="{StaticResource BrSurfaceAlt}"/>
-      <Setter Property="Foreground" Value="{StaticResource BrMuted}"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Padding" Value="6,5"/>
-      <Setter Property="BorderBrush" Value="{StaticResource BrBorderLight}"/>
-      <Setter Property="BorderThickness" Value="0,0,1,1"/>
-    </Style>
-    <Style TargetType="DataGridCell">
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="DataGridCell">
-            <Border Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
-              <ContentPresenter Margin="5,3" VerticalAlignment="Center"/>
-            </Border>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-      <Style.Triggers>
-        <Trigger Property="IsSelected" Value="True">
-          <Setter Property="Background" Value="{StaticResource BrAccentLight}"/>
-          <Setter Property="Foreground" Value="{StaticResource BrText}"/>
-        </Trigger>
-      </Style.Triggers>
-    </Style>
-    <Style TargetType="DataGrid">
-      <Setter Property="AutoGenerateColumns" Value="False"/>
-      <Setter Property="HeadersVisibility" Value="Column"/>
-      <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-      <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource BrBorderLight}"/>
-      <Setter Property="RowHeaderWidth" Value="0"/>
-      <Setter Property="CanUserAddRows" Value="False"/>
-      <Setter Property="SelectionMode" Value="Extended"/>
-      <Setter Property="MinRowHeight" Value="26"/>
-      <Setter Property="Background" Value="{StaticResource BrSurface}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource BrBorder}"/>
-    </Style>
-    <Style TargetType="ListBox">
-      <Setter Property="BorderBrush" Value="{StaticResource BrBorder}"/>
-    </Style>
-    <Style x:Key="NavHeader" TargetType="TreeViewItem">
-      <Setter Property="IsExpanded" Value="True"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Focusable" Value="False"/>
-      <Setter Property="Margin" Value="0,8,0,0"/>
-      <Setter Property="Foreground" Value="{StaticResource BrMuted}"/>
-    </Style>
-    <Style x:Key="NavIcon" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
-      <Setter Property="Foreground" Value="{StaticResource BrAccent}"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style x:Key="ActLink" TargetType="Button">
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="22,3,6,3"/>
-      <Setter Property="Margin" Value="0"/>
-      <Setter Property="MinWidth" Value="0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Foreground" Value="{StaticResource BrAccent}"/>
-    </Style>
-    <Style x:Key="TbIcon" TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
-      <Setter Property="FontSize" Value="15"/>
-      <Setter Property="Margin" Value="3,1"/>
-    </Style>
-    <Style x:Key="NavItem" TargetType="TreeViewItem">
-      <Setter Property="FontWeight" Value="Normal"/>
-      <Setter Property="Padding" Value="2,3"/>
-      <Setter Property="Foreground" Value="{StaticResource BrText}"/>
-    </Style>
+    <!-- Colori, misure e stili sono in Theme.xaml (inserito qui da Studio.UI.ps1) -->
   </Window.Resources>
 
   <DockPanel>
@@ -287,8 +62,8 @@
     <!-- Barra degli strumenti (come la console MMC del Deployment Workbench) -->
     <ToolBarTray DockPanel.Dock="Top" IsLocked="True" Background="{StaticResource BrSurfaceAlt}">
       <ToolBar x:Name="TBar" Background="Transparent">
-        <Button x:Name="TbBack" ToolTip="Indietro" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72B;"/></Button>
-        <Button x:Name="TbFwd" ToolTip="Avanti" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72A;"/></Button>
+        <Button x:Name="TbBack" ToolTip="Pagina precedente" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72B;"/></Button>
+        <Button x:Name="TbFwd" ToolTip="Pagina successiva" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72A;"/></Button>
         <Separator/>
         <Button x:Name="TbRefresh" ToolTip="Aggiorna (F5)" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE72C;"/></Button>
         <Button x:Name="TbSave" ToolTip="Salva" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE74E;"/></Button>
@@ -390,7 +165,7 @@
           <!-- ============ BENVENUTO ============ -->
           <ScrollViewer x:Name="PgWelcome" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="40,32" MaxWidth="760" HorizontalAlignment="Left">
-              <TextBlock Text="DeployBench" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,4"/>
+              <TextBlock Text="DeployBench" Style="{StaticResource HeroTitle}"/>
               <TextBlock Style="{StaticResource PageDesc}" Text="Un progetto contiene tutto il deploy (template WinPE, Windows, driver, applicazioni, regole, script); dal progetto si genera l'ISO, da scrivere su chiavetta con Rufus o da provare in Hyper-V, senza scrivere comandi."/>
               <GroupBox Header="Inizia">
                 <StackPanel>
@@ -484,7 +259,7 @@
               <GroupBox Header="Impostazioni">
                 <StackPanel>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome del template"/><TextBox Tag="s:Template.Name" Width="260" HorizontalAlignment="Left"/></DockPanel>
-                  <CheckBox Tag="b:Template.Public" Content="Template pubblico: senza Microsoft DaRT (licenziato), ISO condivisibile. Aggiunge 'Public' al nome" Margin="190,0,0,4"/>
+                  <CheckBox Tag="b:Template.Public" Content="Template pubblico: senza Microsoft DaRT (licenziato), ISO condivisibile. Aggiunge 'Public' al nome" Style="{StaticResource FieldCheck}"/>
                   <TextBlock Style="{StaticResource Hint}" Text="'Default' usa ProgramData\OSDCloud; altri nomi vanno in ProgramData\OSDCloud\Templates\&lt;nome&gt;."/>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Impostazioni internazionali"/><ComboBox Tag="s:Template.SetAllIntl" x:Name="TplIntl" IsEditable="True" Width="160" HorizontalAlignment="Left"/></DockPanel>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Layout tastiera (InputLocale)"/><ComboBox Tag="s:Template.SetInputLocale" x:Name="TplInput" IsEditable="True" Width="400" HorizontalAlignment="Left"/></DockPanel>
@@ -658,7 +433,7 @@
               <TextBlock Style="{StaticResource PageDesc}" Text="Immagini importate (come in MDT) da usare nelle sequenze di attivita' e, sotto, il Windows predefinito del progetto (OS 'project'): scaricato da Microsoft al momento del deploy (ESD), presente sulla chiavetta (cache offline) oppure un'immagine WIM personalizzata."/>
               <GroupBox Header="Sistemi operativi importati (Windows client e Server, per le sequenze di attivita')">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Come 'Import Operating System' di MDT: copia install.wim/esd da una ISO, da un DVD/cartella di setup o da un WIM catturato in OS\&lt;nome&gt; del workspace. Ogni riga e' un'immagine (file + indice) che una sequenza di attivita' puo' installare. Windows Server: scegli l'indice dell'edizione (es. Datacenter con Esperienza desktop)."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Come 'Import Operating System' di MDT: copia install.wim/esd da una ISO, da un DVD/cartella di setup o da un WIM catturato in OS\&lt;nome&gt; del workspace. Ogni riga e' un'immagine (file + indice) che una sequenza di attivita' puo' installare. Windows Server: scegli l'indice dell'edizione (es. Datacenter con Esperienza desktop)."/>
                   <DataGrid x:Name="OsGrid" Height="170" CanUserSortColumns="False">
                     <DataGrid.Columns>
                       <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="80"/>
@@ -706,14 +481,14 @@
                     <ComboBox x:Name="OsImported" Width="420" HorizontalAlignment="Left"/>
                   </DockPanel>
                   <TextBlock x:Name="OsImpEmpty" Style="{StaticResource Hint}" Visibility="Collapsed" Text="Nessun Windows importato: usa Importa da ISO o Importa WIM/ESD nell'elenco sopra."/>
-                  <CheckBox x:Name="OsManual" Uid="vis:OS.Source=CustomWim" Margin="190,6,0,2" Content="Usa un file non importato (file e indice a mano)"/>
+                  <CheckBox x:Name="OsManual" Uid="vis:OS.Source=CustomWim" Style="{StaticResource FieldCheck}" Content="Usa un file non importato (file e indice a mano)"/>
                   <DockPanel x:Name="OsFileRow" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="File (nel workspace)"/>
                     <Button DockPanel.Dock="Right" x:Name="OsWimBrowse" Content="Sfoglia / importa..." Margin="6,0,0,0"/>
                     <TextBox Tag="s:OS.CustomWim"/>
                   </DockPanel>
                   <TextBlock x:Name="OsFileHint" Style="{StaticResource Hint}" Text="Con Sfoglia scegli un .wim/.esd ovunque: se e' fuori dal workspace viene copiato in OS (sulla chiavetta finisce in OSDCloud\OS)."/>
                   <DockPanel x:Name="OsIndexRow" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Indice dell'immagine"/><ComboBox Tag="s:OS.ImageIndex" x:Name="OsIndex" IsEditable="True" Width="420" HorizontalAlignment="Left"/></DockPanel>
-                  <StackPanel x:Name="OsReadRow" Orientation="Horizontal" Margin="190,4,0,0"><Button x:Name="OsReadIndex" Content="Leggi indici dal file"/></StackPanel>
+                  <StackPanel x:Name="OsReadRow" Style="{StaticResource FieldButtons}"><Button x:Name="OsReadIndex" Content="Leggi indici dal file"/></StackPanel>
                 </StackPanel>
               </GroupBox>
               <GroupBox Header="Cache offline (OSDCloud\OS)">
@@ -936,7 +711,7 @@
               </GroupBox>
               <GroupBox Header="Opzioni avanzate di OSDCloud ($Global:MyOSDCloud)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Casella piena = attivo, vuota = disattivo, quadratino = lascia il valore predefinito di OSDCloud (eccetto Windows Update, driver da Windows Update e Defender: spenti se non li attivi; se li attivi DeployBench li installa in background dopo la configurazione di Windows, cosi' l'installazione non resta ferma). Vale per il wizard di DeployBench (Start-OSDCloud)."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Casella piena = attivo, vuota = disattivo, quadratino = lascia il valore predefinito di OSDCloud (eccetto Windows Update, driver da Windows Update e Defender: spenti se non li attivi; se li attivi DeployBench li installa in background dopo la configurazione di Windows, cosi' l'installazione non resta ferma). Vale per il wizard di DeployBench (Start-OSDCloud)."/>
                   <WrapPanel x:Name="MyOsdPanel"/>
                 </StackPanel>
               </GroupBox>
@@ -962,7 +737,7 @@
                   <TextBlock Style="{StaticResource Hint}" Text="Il produttore e il prodotto forzati fanno proporre alla GUI i driver di un altro modello: utile per provare in VM o per modelli non ancora nel catalogo."/>
                 </StackPanel>
               </GroupBox>
-              <CheckBox Uid="sib:" Tag="b:OSDCloudGUI.Enabled" Content="Crea Automate\Start-OSDCloudGUI.json (valori predefiniti della finestra; sotto si attivano solo con questa casella)" Margin="0,10,0,10" FontWeight="SemiBold"/>
+              <CheckBox Uid="sib:" Tag="b:OSDCloudGUI.Enabled" Content="Crea Automate\Start-OSDCloudGUI.json (valori predefiniti della finestra; sotto si attivano solo con questa casella)" Style="{StaticResource MasterCheck}" Margin="0,10,0,10"/>
               
               <GroupBox Header="Aspetto e sistema">
                 <StackPanel>
@@ -1029,7 +804,7 @@
               </GroupBox>
               <GroupBox Header="OOBEDeploy (Config\OOBEDeploy)">
                 <StackPanel>
-                  <CheckBox Uid="sib:" Tag="b:OOBEDeploy.Enabled" Content="Crea la configurazione OOBEDeploy" FontWeight="SemiBold"/>
+                  <CheckBox Uid="sib:" Tag="b:OOBEDeploy.Enabled" Content="Crea la configurazione OOBEDeploy" Style="{StaticResource MasterCheck}"/>
                   <WrapPanel Margin="0,4,0,0">
                     <CheckBox Tag="b:OOBEDeploy.Autopilot" Content="Registra in Autopilot"/>
                     <CheckBox Tag="b:OOBEDeploy.AddNetFX3" Content="Aggiungi .NET 3.5"/>
@@ -1044,7 +819,7 @@
               </GroupBox>
               <GroupBox Header="AutopilotOOBE (Config\AutopilotOOBE)">
                 <StackPanel>
-                  <CheckBox Uid="sib:" Tag="b:Autopilot.OOBE.Enabled" Content="Crea la configurazione di Start-AutopilotOOBE" FontWeight="SemiBold"/>
+                  <CheckBox Uid="sib:" Tag="b:Autopilot.OOBE.Enabled" Content="Crea la configurazione di Start-AutopilotOOBE" Style="{StaticResource MasterCheck}"/>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,6" Text="Finestra di registrazione Autopilot in OOBE (Shift+F10, poi Start-AutopilotOOBE). DeployBench installa il modulo nel nuovo Windows. Con l'account locale del wizard l'OOBE viene saltato: in quel caso avviala dal desktop."/>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome configurazione"/><TextBox Tag="s:Autopilot.OOBE.Name" Width="200" HorizontalAlignment="Left"/></DockPanel>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Titolo"/><TextBox Tag="s:Autopilot.OOBE.Title"/></DockPanel>
@@ -1141,7 +916,7 @@
                     <DataGrid.Columns>
                       <DataGridTemplateColumn Header="Attivo" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource GridCheck}" IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                       <DataGridTextColumn Header="Script" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
-                      <DataGridTextColumn Header="Quando" Binding="{Binding When}" Width="2*" IsReadOnly="True"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="2,3"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                      <DataGridTextColumn Header="Quando" Binding="{Binding When}" Width="2*" IsReadOnly="True" ElementStyle="{StaticResource GridWrapCell}"/>
                       <DataGridTextColumn Header="Percorso" Binding="{Binding Shown}" Width="*" IsReadOnly="True"/>
                     </DataGrid.Columns>
                   </DataGrid>
@@ -1164,7 +939,7 @@
                     <DataGrid.Columns>
                       <DataGridTemplateColumn Header="Attivo" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource GridCheck}" IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                       <DataGridTextColumn Header="Script" Binding="{Binding Name}" Width="180" IsReadOnly="True"/>
-                      <DataGridTextColumn Header="Quando" Binding="{Binding When}" Width="2*" IsReadOnly="True"><DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="2,3"/></Style></DataGridTextColumn.ElementStyle></DataGridTextColumn>
+                      <DataGridTextColumn Header="Quando" Binding="{Binding When}" Width="2*" IsReadOnly="True" ElementStyle="{StaticResource GridWrapCell}"/>
                       <DataGridTextColumn Header="Percorso" Binding="{Binding Shown}" Width="*" IsReadOnly="True"/>
                     </DataGrid.Columns>
                   </DataGrid>
@@ -1220,7 +995,7 @@
               </GroupBox>
               <GroupBox Header="Chiavetta USB (con Rufus, come per MDT)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Scrivi l'ISO su una chiavetta con Rufus (o un programma simile): scegli l'ISO, schema GPT per UEFI e file system NTFS se l'ISO contiene file oltre 4 GB (FAT32 non li supporta, es. un install.wim grande). Sulla chiavetta finiscono solo dati utente (USMT) e catture, se li usi, e i log solo con l'opzione sopra. Dopo ogni modifica al progetto crea di nuovo l'ISO e riscrivi la chiavetta."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Scrivi l'ISO su una chiavetta con Rufus (o un programma simile): scegli l'ISO, schema GPT per UEFI e file system NTFS se l'ISO contiene file oltre 4 GB (FAT32 non li supporta, es. un install.wim grande). Sulla chiavetta finiscono solo dati utente (USMT) e catture, se li usi, e i log solo con l'opzione sopra. Dopo ogni modifica al progetto crea di nuovo l'ISO e riscrivi la chiavetta."/>
                   <StackPanel Orientation="Horizontal">
                     <Button x:Name="BuOpenIso" Content="Apri cartella dell'ISO"/>
                     <Button x:Name="BuRufus" Content="Sito di Rufus"/>
@@ -1255,7 +1030,7 @@
 
               <GroupBox Header="Aggiornamento sul posto (Invoke-OSDCloudIPU)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Aggiorna Windows mantenendo app e dati, con il setup scaricato da Microsoft e il driver pack del modello."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Aggiorna Windows mantenendo app e dati, con il setup scaricato da Microsoft e il driver pack del modello."/>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Versione"/><ComboBox x:Name="TlIpuName" Tag="s:Tools.IPU.OSName" IsEditable="True" Width="260" HorizontalAlignment="Left"/></DockPanel>
                   <WrapPanel>
                     <CheckBox Tag="b:Tools.IPU.Silent" Content="Silenzioso"/>
@@ -1273,7 +1048,7 @@
 
               <GroupBox Header="Supporto di installazione Windows (New-OSDCloudOSWimFile)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Scarica l'ESD di Microsoft ed estrae il setup completo dell'edizione scelta, con ISO facoltativa."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Scarica l'ESD di Microsoft ed estrae il setup completo dell'edizione scelta, con ISO facoltativa."/>
                   <WrapPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Versione" VerticalAlignment="Center" Margin="0,0,6,0"/><ComboBox x:Name="TlWimName" Tag="s:Tools.OSWim.OSName" IsEditable="True" Width="200"/></StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Edizione" VerticalAlignment="Center" Margin="0,0,6,0"/><ComboBox x:Name="TlWimEdition" Tag="s:Tools.OSWim.OSEdition" IsEditable="True" Width="150"/></StackPanel>
@@ -1287,13 +1062,13 @@
 
               <GroupBox Header="OSDCloudRE: ambiente di avvio sul disco del PC">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Riduce la partizione di Windows, crea una partizione nascosta OSDCloudRE con il contenuto dell'ISO e la aggiunge al menu di avvio: il PC si reinstalla senza chiavetta. Serve l'ISO del workspace."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Riduce la partizione di Windows, crea una partizione nascosta OSDCloudRE con il contenuto dell'ISO e la aggiunge al menu di avvio: il PC si reinstalla senza chiavetta. Serve l'ISO del workspace."/>
                   <CheckBox Tag="b:Tools.RE.BootNow" Content="Avvia OSDCloudRE al prossimo riavvio (altrimenti solo voce nel menu di avvio)"/>
                   <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                     <Button x:Name="TlReRun" Content="Installa su questo PC"/>
                     <Button x:Name="TlReSave" Content="Salva script per altri PC..."/>
                   </StackPanel>
-                  <TextBlock Text="Con l'ISO presa da Azure (container BootImage di OSDCloud Azure):" FontWeight="SemiBold" Margin="0,10,0,2"/>
+                  <TextBlock Text="Con l'ISO presa da Azure (container BootImage di OSDCloud Azure):" Style="{StaticResource SectionTitle}"/>
                   <CheckBox Tag="b:Tools.RE.AzureForce" Content="Sostituisci un OSDCloudRE gia' presente (-Force)"/>
                   <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                     <Button x:Name="TlReAzRun" Content="Installa da Azure su questo PC"/>
@@ -1304,7 +1079,7 @@
 
               <GroupBox Header="Microsoft Office (ODT)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Enable-OSDCloudODT scarica l'Office Deployment Tool in ODT del workspace e crea le cartelle per canale. Metti in ODT\&lt;prodotto&gt;\&lt;canale&gt;\ i file configuration.xml: OSDCloud li propone durante il deploy (togli 'Salta Office' nelle regole)."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Enable-OSDCloudODT scarica l'Office Deployment Tool in ODT del workspace e crea le cartelle per canale. Metti in ODT\&lt;prodotto&gt;\&lt;canale&gt;\ i file configuration.xml: OSDCloud li propone durante il deploy (togli 'Salta Office' nelle regole)."/>
                   <StackPanel Orientation="Horizontal">
                     <Button x:Name="TlOdtEnable" Content="Abilita ODT nel workspace"/>
                     <Button x:Name="TlOdtAdd" Content="Aggiungi configuration.xml..."/>
@@ -1325,7 +1100,7 @@
                     <Button x:Name="TlAdkRestore" Content="Ripristina WinPE dell'ADK"/>
                   </StackPanel>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Sostituisce winpe.wim dell'ADK (amd64) con il boot.wim del workspace, con backup: MDT e ConfigMgr generano cosi' boot image con OSDCloud e i suoi driver."/>
-                  <TextBlock Text="Comandi per le task sequence (copia e incolla):" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                  <TextBlock Text="Comandi per le task sequence (copia e incolla):" Style="{StaticResource SectionTitle}"/>
                   <ComboBox x:Name="TlTsCmd" IsEditable="True" IsReadOnly="True" FontFamily="Consolas"/>
                   <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="TlTsCopy" Content="Copia comando"/></StackPanel>
                 </StackPanel>
@@ -1333,7 +1108,7 @@
 
               <GroupBox Header="OSDCloud Azure">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Deploy di immagini WIM, driver pack e ISO da Azure Storage. Per avviarlo da WinPE scegli 'OSDCloud Azure' in Personalizzazione WinPE."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Deploy di immagini WIM, driver pack e ISO da Azure Storage. Per avviarlo da WinPE scegli 'OSDCloud Azure' in Personalizzazione WinPE."/>
                   <WrapPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Area" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.Azure.Location" Width="110"/></StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Resource group" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.Azure.ResourceGroupName" Width="140"/></StackPanel>
@@ -1351,7 +1126,7 @@
 
               <GroupBox Header="CloudSecret (script in Azure Key Vault)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Salva uno script PowerShell come segreto di Key Vault: in WinPE la modalita' 'Script da Azure Key Vault' lo scarica ed esegue dopo l'accesso con codice dispositivo. Lo script non resta sulla chiavetta."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Salva uno script PowerShell come segreto di Key Vault: in WinPE la modalita' 'Script da Azure Key Vault' lo scarica ed esegue dopo l'accesso con codice dispositivo. Lo script non resta sulla chiavetta."/>
                   <WrapPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Key Vault" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.CloudSecret.VaultName" Width="160"/></StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,3,16,3"><TextBlock Text="Segreto" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox Tag="s:Tools.CloudSecret.Name" Width="160"/></StackPanel>
@@ -1363,7 +1138,7 @@
 
               <GroupBox Header="OSDCloud Live e Sandbox (da qualsiasi WinPE)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Da un WinPE con rete (anche MDT con F8 o ConfigMgr), in PowerShell. Utili per provare un modello senza creare supporti."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Da un WinPE con rete (anche MDT con F8 o ConfigMgr), in PowerShell. Utili per provare un modello senza creare supporti."/>
                   <ComboBox x:Name="TlLiveCmd" IsEditable="True" IsReadOnly="True" FontFamily="Consolas"/>
                   <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="TlLiveCopy" Content="Copia comando"/></StackPanel>
                 </StackPanel>
@@ -1406,7 +1181,7 @@
                 <Button x:Name="TsRemove" Content="Rimuovi" IsEnabled="False"/>
                 <TextBlock Style="{StaticResource PageDesc}" Margin="12,4,0,0" Text="Sistema operativo 'project' = quello della pagina Sistemi operativi (catalogo, WIM o URL)."/>
               </StackPanel>
-              <TextBlock x:Name="TsStepsTitle" Grid.Row="3" FontWeight="SemiBold" Margin="0,14,0,4" Text="Passi della sequenza selezionata"/>
+              <TextBlock x:Name="TsStepsTitle" Grid.Row="3" Style="{StaticResource SectionTitle}" Margin="0,14,0,4" Text="Passi della sequenza selezionata"/>
               <DataGrid x:Name="TsStepGrid" Grid.Row="4" CanUserSortColumns="False">
                 <DataGrid.Columns>
                   <DataGridTemplateColumn Header="Attivo" Width="Auto" MinWidth="50"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource GridCheck}" IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
@@ -1474,7 +1249,7 @@
                   <StackPanel Uid="vis:DomainJoin.Mode=Offline">
                     <TextBlock Style="{StaticResource Hint}" Text="Esegui djoin su un PC del dominio con un account autorizzato: un file per nome PC in Config\DomainJoin. Il wizard usa il file del nome digitato. I file contengono il segreto dell'account computer: tienili riservati."/>
                     <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nomi dei PC"/><TextBox x:Name="DjNames" Tag="s:DomainJoin.ProvisionNames" ToolTip="Nomi separati da virgola o spazio"/></DockPanel>
-                    <StackPanel Orientation="Horizontal" Margin="190,4,0,0">
+                    <StackPanel Style="{StaticResource FieldButtons}">
                       <Button x:Name="DjProvision" Content="Crea file di provisioning (djoin)"/>
                       <Button x:Name="DjOpen" Content="Apri cartella"/>
                     </StackPanel>
@@ -1484,14 +1259,14 @@
               </GroupBox>
               <GroupBox Header="Dati utente (USMT)">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Scenario 'Refresh' di MDT: in WinPE scanstate salva documenti e impostazioni del Windows esistente nella cartella OSDCloud\UserState della chiavetta o della share; al primo avvio loadstate li ripristina. Serve USMT del Windows ADK copiato nel workspace."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Scenario 'Refresh' di MDT: in WinPE scanstate salva documenti e impostazioni del Windows esistente nella cartella OSDCloud\UserState della chiavetta o della share; al primo avvio loadstate li ripristina. Serve USMT del Windows ADK copiato nel workspace."/>
                   <WrapPanel>
                     <CheckBox Tag="b:UserState.Docs" Content="Documenti e profili (MigDocs.xml)"/>
                     <CheckBox Tag="b:UserState.Apps" Content="Impostazioni delle applicazioni (MigApp.xml)"/>
                     <CheckBox Tag="b:UserState.ExcludeLocal" Content="Solo account di dominio (esclude gli utenti locali)"/>
                   </WrapPanel>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Opzioni aggiuntive"/><TextBox Tag="s:UserState.Extra" ToolTip="Parametri scanstate in piu', es. /i:MigUser.xml /ue:*\Admin"/></DockPanel>
-                  <StackPanel Orientation="Horizontal" Margin="190,4,0,0">
+                  <StackPanel Style="{StaticResource FieldButtons}">
                     <Button x:Name="UsCopy" Content="Copia USMT dall'ADK nel workspace"/>
                   </StackPanel>
                   <TextBlock x:Name="UsState" Style="{StaticResource Hint}"/>
@@ -1499,7 +1274,7 @@
               </GroupBox>
               <GroupBox Header="Cattura dell'immagine di riferimento">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Come la sequenza 'Sysprep and Capture' di MDT: prepara un PC o una VM di riferimento, esegui sysprep /generalize /oobe /shutdown, avvia dalla chiavetta e scegli una sequenza di tipo Cattura. Il WIM va in OSDCloud\Captures; poi importalo in Sistemi operativi."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Come la sequenza 'Sysprep and Capture' di MDT: prepara un PC o una VM di riferimento, esegui sysprep /generalize /oobe /shutdown, avvia dalla chiavetta e scegli una sequenza di tipo Cattura. Il WIM va in OSDCloud\Captures; poi importalo in Sistemi operativi."/>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome predefinito"/><TextBox Tag="s:Capture.Name"/></DockPanel>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Compressione"/>
                     <ComboBox Tag="c:Capture.Compression" Width="200" HorizontalAlignment="Left">
@@ -1526,7 +1301,7 @@
                     <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Cartella locale (opzionale)"/><TextBox Tag="s:Share.LocalPath" ToolTip="Se la share e' su questo PC: es. D:\OSDCloudShare. DeployBench crea la condivisione SMB."/></DockPanel>
                     <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome condivisione"/><TextBox Tag="s:Share.ShareName" Width="220" HorizontalAlignment="Left"/></DockPanel>
                     <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Account di deploy"/><TextBox Tag="s:Share.UserName" ToolTip="DOMINIO\utente con lettura sulla share e scrittura in Monitoring, UserState, Captures, Logs. La password viene chiesta in WinPE."/></DockPanel>
-                    <StackPanel Orientation="Horizontal" Margin="190,6,0,0">
+                    <StackPanel Style="{StaticResource FieldButtons}">
                       <Button x:Name="ShPublish" Content="Pubblica / aggiorna share"/>
                       <Button x:Name="ShOpen" Content="Apri share"/>
                     </StackPanel>
@@ -1535,9 +1310,9 @@
               </GroupBox>
               <GroupBox Header="Avvio da rete (WDS / PXE)">
                 <StackPanel IsEnabled="True">
-                  <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,6" Text="Dopo una Build completa, aggiungi Media\sources\boot.wim come immagine di avvio di Windows Deployment Services. Esegui su un server WDS (ruolo installato) o copia il comando mostrato nel registro. Per PXE senza WDS puoi usare lo stesso boot.wim con iPXE/wimboot."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Dopo una Build completa, aggiungi Media\sources\boot.wim come immagine di avvio di Windows Deployment Services. Esegui su un server WDS (ruolo installato) o copia il comando mostrato nel registro. Per PXE senza WDS puoi usare lo stesso boot.wim con iPXE/wimboot."/>
                   <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Nome immagine WDS"/><TextBox Tag="s:Share.WdsImageName" ToolTip="Vuoto = DeployBench - nome progetto"/></DockPanel>
-                  <StackPanel Orientation="Horizontal" Margin="190,6,0,0"><Button x:Name="ShWds" Content="Aggiungi boot.wim a WDS"/></StackPanel>
+                  <StackPanel Style="{StaticResource FieldButtons}"><Button x:Name="ShWds" Content="Aggiungi boot.wim a WDS"/></StackPanel>
                 </StackPanel>
               </GroupBox>
             </StackPanel>

@@ -557,7 +557,7 @@ function Test-StudioProject($Project) {
     if ($dj.Mode -ne 'None' -and -not $dj.Domain) { Add-R 'Errore' 'Dominio' "Join al dominio senza nome di dominio." }
     if ($dj.Mode -eq 'Offline' -and -not (Get-ChildItem "$ws\Config\DomainJoin" -Filter *.txt -ErrorAction SilentlyContinue)) { Add-R 'Avviso' 'Dominio' "Join offline: nessun file djoin in Config\DomainJoin (usa Crea file di provisioning)." }
     if ($dj.Mode -ne 'None' -and $Project.Rules.Account.Create) { Add-R 'Avviso' 'Dominio' "Join al dominio con account locale del wizard: va bene, ma valuta di disattivarlo." }
-    if (-not $Project.Media.ContentInMedia -and -not $Project.Share.Enabled) { Add-R 'Avviso' 'Supporti' "App, driver e Windows non sono inclusi nell'ISO e la deployment share non e' attiva: la chiavetta fatta dall'ISO non avra' i contenuti da installare." }
+    if (-not $Project.Media.ContentInMedia -and -not $Project.Share.Enabled) { Add-R 'Avviso' "Crea l'ISO e prova" "App, driver e Windows non sono inclusi nell'ISO e la deployment share non e' attiva: la chiavetta fatta dall'ISO non avra' i contenuti da installare." }
     if ($Project.Share.Enabled -and $Project.Share.Unc -notmatch '^\\\\[^\\]+\\[^\\]+') { Add-R 'Errore' 'Deployment share' "Percorso UNC della share non valido (es. \\server\OSDCloudShare$)." }
     if ($r.Count -eq 0) { Add-R 'OK' 'Progetto' 'Nessun problema rilevato.' }
     return $r

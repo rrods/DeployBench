@@ -85,7 +85,7 @@ What DeployBench checks:
 - Hyper-V: optional, for tests in a virtual machine.
 - PowerShell 7, the new OSDCloud module, MDT/DaRT: optional.
 
-Once you have a project, the same list is at the top of the **Overview** page (**Prerequisites**):
+Once you have a project, the same list is at the bottom of the **Overview** page (**Prerequisites on this PC**):
 
 ![Prerequisites](images/02-prerequisites.jpg)
 
@@ -107,7 +107,7 @@ the stick: settings, applications, drivers and, if you want, Windows itself. Lik
 the whole deployment; the **ISO** is generated from the project whenever you need it.
 
 - **File > New project (wizard)** creates the project and walks through the main pages with Next/Back (like the MDT
-  wizard); the last step is the **Media** page, where the ISO is created.
+  wizard); the last step is the **Create the ISO and test** page, where the ISO is created.
 - **File > New project (empty)** creates the project and lets you move freely between the pages.
 
 Just type a name (for example `Lab` or your company name): the project is created in `C:\DeployBench\<name>`
@@ -120,7 +120,7 @@ The project is saved with **Ctrl+S** and when you close DeployBench.
 
 1. **Validate project** checks your settings before you build.
 2. The results show here. **Red errors** stop the build. **Warnings** are only advice.
-3. **Go to Media** takes you to the build page.
+3. **Go to Create the ISO** takes you to the build page.
 
 ### Move a project to another PC
 
@@ -150,15 +150,16 @@ folder into the workspace (**Drivers** page > **Rescan Drivers folder**) and you
 
 ## 5. The pages
 
-The window follows the MDT console: the tree on the left, the **Actions** pane on the right (see
-[section 14](#14-mdt-style-features)).
+The window follows the MDT console: on the left the tree of pages, in groups (**Project**, **Boot image**, **Content**,
+**Deploy**, **Integrations**, **Media**); on the right, if you turn it on in **View > Action pane**, the **Actions** pane
+with the actions of the page (see [section 14](#14-mdt-style-features)).
 
 | Page | What it is for |
 |---|---|
 | Overview | status of template, workspace, configuration and ISO; **Validate project** reports errors and mismatches |
 | Applications | installers run at first sign-in (exe, msi, ps1, Office); silent options found by themselves; install order = table order, changed with **▲ Up** / **▼ Down** |
 | Operating Systems | Windows from the Microsoft catalog, a custom WIM on the stick or a WIM from a URL; offline Windows; imported Windows images |
-| Out-of-Box Drivers | manufacturer driver packs (OSDCloud catalog) and driver folders per model, matched by the hardware code |
+| Drivers | manufacturer driver packs (OSDCloud catalog) and driver folders per model, matched by the hardware code |
 | Task Sequences | recipes: which Windows, which apps and drivers, user data, domain, custom steps |
 | Selection Profiles, Domain and user data, Deployment share and network | MDT-style features, see [section 14](#14-mdt-style-features) |
 | Rules and wizard | the questions of the wizard in WinPE, PC name, account, language, OOBE, Audit mode, advanced OSDCloud options |
@@ -168,7 +169,7 @@ The window follows the MDT console: the tree on the left, the **Actions** pane o
 | WinPE template | the base WinPE made by the ADK: languages, keyboard, WinRE (for Wi-Fi), cumulative update, public template without DaRT |
 | Workspace | the project folder: from the template or from an ISO |
 | WinPE customization | drivers in WinPE, PowerShell modules, wallpaper, Wi-Fi, **what runs at startup** |
-| Media | build, ISO, test VM in Hyper-V |
+| Create the ISO and test | build, ISO, test VM in Hyper-V |
 | Advanced tools | in-place upgrade, Windows media, OSDCloudRE, Office, MDT, Azure, CloudSecret, Live |
 
 Every long job opens a **separate console** with the OSDCloud output (some commands ask for confirmation, for example
@@ -401,7 +402,7 @@ Chosen in **WinPE customization > Startup**.
 
 ## 8. Build the ISO
 
-Go to **Media**, or click **Full build** in the toolbar.
+Go to **Create the ISO and test** (**Media** group), or click **Full build** in the toolbar.
 
 ![Build](images/11-build.jpg)
 
@@ -466,7 +467,7 @@ deployment works, but USMT and captures need the stick or the deployment share.
    **No, remove all** deletes the copied installers, the deployment files and the task, and asks nothing more. The logs
    in `C:\OSDCloud\Logs` stay.
 6. The logs stay on the PC in `C:\Windows\Logs\DeployBench`. During the deployment DeployBench writes nothing to the stick,
-   unless in **Media** you tick **During the deployment, write the logs to the USB stick** (then also in
+   unless in **Create the ISO and test** you tick **During the deployment, write the logs to the USB stick** (then also in
    `OSDCloud\Logs\<PC name>` and `OSDCloudLogs\<serial>`).
 
 ## 11. Drivers for each PC model
@@ -555,7 +556,7 @@ On the **Advanced tools** page:
 `Update-OSDCloudWorkspace` does not exist in the OSD v1 module (its documentation page is empty). To update WinPE (new
 ADK, new template) you run `New-OSDCloudWorkspace` again on the existing workspace: OSDCloud only mirrors `Media` from
 the template and leaves Config, Apps, Drivers, OS, DriverPacks and PowerShell alone. In DeployBench: **Workspace** page >
-**Create / update workspace**, then **Media > Full build** (it applies `Edit-OSDCloudWinPE` again) and rewrite the stick
+**Create / update workspace**, then **Create the ISO and test > Full build** (it applies `Edit-OSDCloudWinPE` again) and rewrite the stick
 from the ISO with Rufus.
 
 ### Automatic end-to-end test (Hyper-V)
@@ -572,10 +573,11 @@ Results in `<workspace>\Logs\E2E\<date>`: `Riepilogo.csv` (summary), a transcrip
 
 ## 14. MDT-style features
 
-The window follows the MDT console (Deployment Workbench): the tree on the left (*Deployment share* with Applications,
-Operating Systems, Out-of-Box Drivers, Task Sequences, Advanced Configuration, Boot image, Media), the
-**Actions** pane on the right with the actions of the page, the *Action* and *View* menus, and a toolbar with
-Back/Forward, Refresh (F5), Save, Validate, Sync, Build, Help.
+The window follows the MDT console (Deployment Workbench): the tree on the left with the pages in groups (*Project*,
+*Boot image*, *Content* with Operating Systems, Drivers and Applications, *Deploy* with Rules, Scripts, Task Sequences
+and Selection Profiles, *Integrations*, *Media*), the **Actions** pane on the right with the actions of the page (turn it on
+in **View > Action pane**), the *Action* and *View* menus, and a toolbar with
+Previous/next page, Refresh (F5), Save, Validate, Build, Help (sync is in **Tools**).
 
 | MDT | DeployBench |
 |---|---|
