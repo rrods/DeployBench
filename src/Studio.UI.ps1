@@ -130,6 +130,12 @@ function Show-Msg([string]$Text, [string]$Icon = 'Information', [string]$Buttons
     [System.Windows.MessageBox]::Show($Win, $Text, 'DeployBench', $Buttons, $Icon)
 }
 function Confirm-Msg([string]$Text) { (Show-Msg $Text 'Question' 'YesNo') -eq 'Yes' }
+# Dialog con gli stessi stili della finestra principale (pulsanti, sezioni, caselle, tabelle, colori);
+# $Primary = il pulsante dell'azione principale (OK), che prende lo stile pieno
+function Set-StudioDialogStyle($Dialog, $Primary) {
+    try { [void]$Dialog.Resources.MergedDictionaries.Add($Win.Resources) } catch {}
+    if ($Primary) { $Primary.Style = $Win.FindResource('PrimaryButton') }
+}
 function Write-Activity([string]$Text) {
     $UI.JobLog.AppendText("[$(Get-Date -Format 'HH:mm:ss')] $(Tr $Text)`r`n"); $UI.JobLog.ScrollToEnd()
 }
@@ -331,8 +337,8 @@ function Update-Title {
     if ($script:Project) {
         $Win.Title = "DeployBench - $($script:Project.Name)"
         $UI.StatusProject.Text = Tr $("Progetto: $($script:Project.Name)  |  $($script:Project.Workspace)")
-        $UI.NavShareName.Text = "Deployment share ($($script:Project.Name))"
-    } else { $Win.Title = 'DeployBench'; $UI.StatusProject.Text = Tr 'Nessun progetto aperto' }
+        $UI.NavShareName.Text = (Tr 'Progetto') + " ($($script:Project.Name))"
+    } else { $Win.Title = 'DeployBench'; $UI.StatusProject.Text = Tr 'Nessun progetto aperto'; $UI.NavShareName.Text = Tr 'Progetto' }
 }
 
 function Open-Project($P) {
@@ -409,8 +415,8 @@ function Update-Recent {
 
 # ---------------------------------------------------------------- Pagine
 $PageTitles = @{ PgOverview = 'Panoramica'; PgTemplate = 'Template WinPE'; PgWorkspace = 'Workspace'; PgWinPE = 'Personalizzazione WinPE'
-    PgOS = 'Sistemi operativi'; PgDrivers = 'Driver (Out-of-Box)'; PgApps = 'Applicazioni'; PgRules = 'Regole e wizard'; PgGUI = 'OSDCloud GUI'; PgAutopilot = 'Autopilot e OOBE'
-    PgScripts = 'Script'; PgMedia = 'Supporti'; PgTools = 'Strumenti avanzati'; PgTS = "Sequenze di attivita'"; PgProfiles = 'Profili di selezione'
+    PgOS = 'Sistemi operativi'; PgDrivers = 'Driver'; PgApps = 'Applicazioni'; PgRules = 'Regole e wizard'; PgGUI = 'OSDCloud GUI'; PgAutopilot = 'Autopilot e OOBE'
+    PgScripts = 'Script'; PgMedia = "Crea l'ISO e prova"; PgTools = 'Strumenti avanzati'; PgTS = "Sequenze di attivita'"; PgProfiles = 'Profili di selezione'
     PgDomain = 'Dominio e dati utente'; PgShare = 'Deployment share e rete' }
 $script:CurrentPage = 'PgWelcome'
 
@@ -633,7 +639,7 @@ function Update-AppInfo {
     foreach ($r in $script:Tables.Apps.Rows) { if ($r.RowState -eq 'Deleted') { continue }; $n++; if (-not (Get-ChildItem (Join-Path $ws "Apps\$($r.Check)") -ErrorAction SilentlyContinue)) { $miss += $r.Name } }
     $size = (Get-ChildItem "$ws\Apps" -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
     $UI.AppInfo.Text = (Tr "$n applicazioni, $(Format-Size ([double]$size)) in Apps.") + $(if ($miss.Count) { "  " + (Tr "File mancanti: {0}").Replace('{0}', ($miss -join ', ')) } else { '' })
-    $UI.AppInfo.Foreground = if ($miss.Count) { [System.Windows.Media.Brushes]::Firebrick } else { [System.Windows.SystemColors]::ControlTextBrush }
+    $UI.AppInfo.Foreground = if ($miss.Count) { $Win.FindResource('BrError') } else { [System.Windows.SystemColors]::ControlTextBrush }
 }
 
 $script:LocalDevice = $null
@@ -737,7 +743,7 @@ function Show-WizardStep {
     Show-Page $WizardSteps[$i]
     $UI.WizardStep.Text = Tr $("Procedura guidata - passo $($i + 1) di $($WizardSteps.Count): $($PageTitles[$WizardSteps[$i]])")
     $UI.WizBack.IsEnabled = ($i -gt 0)
-    $UI.WizNext.Content = Tr $(if ($i -eq $WizardSteps.Count - 1) { 'Fine' } else { 'Avanti >' })
+    $UI.WizNext.Content = Tr $(if ($i -eq $WizardSteps.Count - 1) { 'Fine' } else { 'Avanti' })
 }
 function Stop-Wizard {
     $script:Wizard = $null
@@ -1033,7 +1039,10 @@ $UI.OsOffAdd.Add_Click({
     $o = $script:Project.OS
     Add-TableRow 'Offline' @{ Name = ($o.Name -replace ' x64$', ''); Language = $o.Language; Activation = $o.Activation }
 })
-$UI.OsOffRemove.Add_Click({ Remove-SelectedRows $UI.OsOffline })
+$UI.OsOffRemove.Add_Click({
+    $n = @($UI.OsOffline.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] }).Count
+    if ($n -and (Confirm-Msg ((Tr "Togliere {0} versioni dall'elenco da includere nell'ISO?`n`nI file gia' scaricati restano nel workspace (cartella OS).") -f $n))) { Remove-SelectedRows $UI.OsOffline }
+})
 $UI.OsOffDownload.Add_Click({
     Export-Bindings
     $items = @($script:Project.OS.Offline)
@@ -1252,7 +1261,7 @@ function New-StudioVarPanel($Vars) {
         $st = New-Object System.Windows.Controls.StackPanel
         $t = New-Object System.Windows.Controls.TextBox; $t.Text = [string]$v[0]; $t.IsReadOnly = $true; $t.BorderThickness = '0'; $t.Background = [System.Windows.Media.Brushes]::Transparent
         $t.FontFamily = 'Consolas'; $t.FontWeight = 'SemiBold'; [void]$st.Children.Add($t)
-        $d = New-Object System.Windows.Controls.TextBlock; $d.Text = [string]$v[1]; $d.TextWrapping = 'Wrap'; $d.Foreground = [System.Windows.Media.Brushes]::DimGray; $d.Margin = '2,0,0,0'; [void]$st.Children.Add($d)
+        $d = New-Object System.Windows.Controls.TextBlock; $d.Text = [string]$v[1]; $d.TextWrapping = 'Wrap'; $d.Foreground = $Win.FindResource('BrMuted'); $d.Margin = '2,0,0,0'; [void]$st.Children.Add($d)
         [void]$row.Children.Add($st); [void]$sp.Children.Add($row)
     }
     $sp
@@ -1304,9 +1313,9 @@ function Show-AppDetails($rv) {
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Gruppo" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdGroup"/></DockPanel>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Tipo" Width="140" VerticalAlignment="Center"/><ComboBox x:Name="AdType" Width="100" HorizontalAlignment="Left"/></DockPanel>
      <DockPanel Margin="0,0,0,2"><TextBlock Text="Cartella" Width="140" VerticalAlignment="Center"/><Button x:Name="AdOpenDir" DockPanel.Dock="Right" Content="Apri" Padding="8,0" Margin="6,0,0,0"/><TextBox x:Name="AdFolder"/></DockPanel>
-     <TextBlock Margin="140,0,0,6" Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="Sotto Apps\ nel progetto e sulla chiavetta."/>
+     <TextBlock Margin="140,0,0,6" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Sotto Apps\ nel progetto e sulla chiavetta."/>
      <DockPanel Margin="0,0,0,2"><TextBlock Text="File da eseguire" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdCheck"/></DockPanel>
-     <TextBlock Margin="140,0,0,6" Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="Relativo ad Apps (es. VLC\*.exe). Per ps1: lo script."/>
+     <TextBlock Margin="140,0,0,6" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Relativo ad Apps (es. VLC\*.exe). Per ps1: lo script."/>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Argomenti" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdArgs" FontFamily="Consolas"/></DockPanel>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Id" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdId" Width="160" HorizontalAlignment="Left"/></DockPanel>
      <CheckBox x:Name="AdDefault" Content="Gia' spuntata nel wizard (Predefinita)" Margin="0,2,0,2"/>
@@ -1315,20 +1324,20 @@ function Show-AppDetails($rv) {
      <DockPanel Margin="0,0,0,4"><TextBlock Text="Timeout (min)" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdTimeout" Width="60" HorizontalAlignment="Left"/></DockPanel>
      <CheckBox x:Name="AdSoft" Content="Timeout morbido: allo scadere si prosegue senza errore" Margin="0,2,0,6"/>
      <CheckBox x:Name="AdConsole" Content="Mostra la finestra di PowerShell (solo ps1)"/>
-     <TextBlock Margin="22,0,0,2" Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="Utile per script che chiedono qualcosa; senza spunta lo script gira nascosto."/>
+     <TextBlock Margin="22,0,0,2" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Utile per script che chiedono qualcosa; senza spunta lo script gira nascosto."/>
     </StackPanel></GroupBox>
    </StackPanel>
    <StackPanel Grid.Column="1" Margin="10,0,0,0">
     <GroupBox Header="Disco e spazio" Margin="0,0,0,8"><StackPanel Margin="6,6,6,4">
      <CheckBox x:Name="AdDestAsk" Content="Chiedi nel wizard su quale disco installarla" Margin="0,0,0,2"/>
-     <TextBlock Margin="22,0,0,6" Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="Solo se il PC ha piu' dischi; altrimenti va sul disco di Windows."/>
+     <TextBlock Margin="22,0,0,6" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Solo se il PC ha piu' dischi; altrimenti va sul disco di Windows."/>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Sottocartella" Width="120" VerticalAlignment="Center"/><TextBox x:Name="AdDestPath"/></DockPanel>
      <DockPanel Margin="0,0,0,2"><TextBlock Text="Spazio (GB)" Width="120" VerticalAlignment="Center"/><TextBox x:Name="AdSize" Width="70" HorizontalAlignment="Left"/></DockPanel>
-     <TextBlock x:Name="AdSizeTip" Margin="120,0,0,2" Foreground="#FF5A5A5A" TextWrapping="Wrap"/>
+     <TextBlock x:Name="AdSizeTip" Margin="120,0,0,2" Foreground="#FF5F6670" TextWrapping="Wrap"/>
     </StackPanel></GroupBox>
     <GroupBox Header="Verifica dopo l'installazione" Margin="0,0,0,8"><StackPanel Margin="6,6,6,4">
      <TextBox x:Name="AdVerify" FontFamily="Consolas" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50"/>
-     <TextBlock Margin="0,4,0,0" Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="File che devono esistere alla fine, uno per riga: se ne manca uno l'app risulta non installata."/>
+     <TextBlock Margin="0,4,0,0" Foreground="#FF5F6670" TextWrapping="Wrap" Text="File che devono esistere alla fine, uno per riga: se ne manca uno l'app risulta non installata."/>
     </StackPanel></GroupBox>
     <GroupBox Header="Variabili disponibili"><StackPanel x:Name="AdVars" Margin="6,6,6,2"/></GroupBox>
    </StackPanel>
@@ -1339,6 +1348,7 @@ function Show-AppDetails($rv) {
 '@
     $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
     $c = @{}; foreach ($n in 'AdTitle', 'AdName', 'AdGroup', 'AdType', 'AdOpenDir', 'AdFolder', 'AdCheck', 'AdArgs', 'AdId', 'AdDefault', 'AdTimeout', 'AdSoft', 'AdConsole', 'AdDestAsk', 'AdDestPath', 'AdSize', 'AdSizeTip', 'AdVerify', 'AdVars', 'AdOk') { $c[$n] = $w.FindName($n) }
+    Set-StudioDialogStyle $w $c.AdOk
     $w.Owner = $Win; $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 20; $w.MaxWidth = [System.Windows.SystemParameters]::WorkArea.Width - 20
     foreach ($t in 'exe', 'msi', 'ps1', 'office') { [void]$c.AdType.Items.Add($t) }
     $c.AdTitle.Text = (Tr 'Dettagli app: {0}') -f $(if ([string]$r['Name']) { [string]$r['Name'] } else { [string]$r['Id'] })
@@ -1383,6 +1393,7 @@ function Update-AppSelButtons {
     $UI.AppOpenDir.IsEnabled = $ok -and [string]$rv.Row.Folder
     $UI.AppSandbox.IsEnabled = $ok -and [string]$rv.Row.Check
     $UI.AppScriptEdit.IsEnabled = $ok -and [string]$rv.Row.Type -eq 'ps1'
+    foreach ($b in 'AppUp', 'AppDown', 'AppRemove') { $UI[$b].IsEnabled = $ok }
 }
 $UI.AppGrid.Add_SelectionChanged({ Update-AppSelButtons })
 $UI.AppDetails.Add_Click({ $UI.AppGrid.CommitEdit() | Out-Null; $UI.AppGrid.CommitEdit() | Out-Null; Show-AppDetails $UI.AppGrid.SelectedItem })
@@ -1478,7 +1489,10 @@ $UI.AppScriptEdit.Add_Click({
     if ([string]$rv.Row.Type -ne 'ps1' -or -not (Test-Path -LiteralPath $p)) { Show-Msg ((Tr "L'app selezionata non e' uno script .ps1 o il file non c'e': {0}") -f $p) 'Warning' | Out-Null; return }
     Start-Process notepad.exe "`"$p`""
 })
-$UI.AppRemove.Add_Click({ Remove-SelectedRows $UI.AppGrid; Update-AppInfo })
+$UI.AppRemove.Add_Click({
+    $n = @($UI.AppGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] }).Count
+    if ($n -and (Confirm-Msg ((Tr "Togliere dall'elenco {0} applicazioni?`n`nLe loro cartelle in Apps restano nel progetto e finiscono ancora nell'ISO: se non servono piu', eliminale dalla cartella Apps del workspace.") -f $n))) { Remove-SelectedRows $UI.AppGrid; Update-AppInfo }
+})
 foreach ($ph in 'SetupComplete', 'Desktop') {
     $UI["ScUp$ph"].Tag = $ph; $UI["ScDown$ph"].Tag = $ph
     $UI["ScUp$ph"].Add_Click({ Move-ScriptRow ([string]$this.Tag) -1 })
@@ -1507,12 +1521,12 @@ $UI.ApAdd.Add_Click({
     $f = Select-File 'Profilo Autopilot|*.json' -Multi
     if ($f) { $d = Join-Path $script:Project.Workspace 'Config\AutopilotJSON'; New-Item -ItemType Directory -Force $d | Out-Null; foreach ($x in $f) { Copy-Item $x $d -Force }; Update-AutopilotLists }
 })
-$UI.ApRemove.Add_Click({ if ($UI.ApList.SelectedItem -and (Confirm-Msg "Eliminare $($UI.ApList.SelectedItem) dal workspace?")) { Remove-Item (Join-Path $script:Project.Workspace "Config\AutopilotJSON\$($UI.ApList.SelectedItem)") -Force; Update-AutopilotLists } })
+$UI.ApRemove.Add_Click({ if ($UI.ApList.SelectedItem -and (Confirm-Msg ((Tr "Eliminare definitivamente {0} dal workspace?`n`nIl file non va nel Cestino.") -f $UI.ApList.SelectedItem))) { Remove-Item (Join-Path $script:Project.Workspace "Config\AutopilotJSON\$($UI.ApList.SelectedItem)") -Force; Update-AutopilotLists } })
 $UI.PpAdd.Add_Click({
     $f = Select-File 'Provisioning|*.ppkg' -Multi
     if ($f) { $d = Join-Path $script:Project.Workspace 'Automate\Provisioning'; New-Item -ItemType Directory -Force $d | Out-Null; foreach ($x in $f) { Copy-Item $x $d -Force }; Update-AutopilotLists }
 })
-$UI.PpRemove.Add_Click({ if ($UI.PpList.SelectedItem -and (Confirm-Msg "Eliminare $($UI.PpList.SelectedItem) dal workspace?")) { Remove-Item (Join-Path $script:Project.Workspace "Automate\Provisioning\$($UI.PpList.SelectedItem)") -Force; Update-AutopilotLists } })
+$UI.PpRemove.Add_Click({ if ($UI.PpList.SelectedItem -and (Confirm-Msg ((Tr "Eliminare definitivamente {0} dal workspace?`n`nIl file non va nel Cestino.") -f $UI.PpList.SelectedItem))) { Remove-Item (Join-Path $script:Project.Workspace "Automate\Provisioning\$($UI.PpList.SelectedItem)") -Force; Update-AutopilotLists } })
 
 # Script
 $ScriptPhaseInfo = @{
@@ -1617,6 +1631,7 @@ foreach ($key in @((Get-StudioScriptDirs).Keys)) {
         if (-not $script:Project) { return }
         $p = Get-ScriptSelected $key
         if (-not $p) { Show-Msg 'Seleziona prima uno script nella tabella.' | Out-Null; return }
+        if (-not (Confirm-Msg ((Tr "Togliere {0} dall'elenco di questa fase?`n`nIl file resta nella cartella degli script.") -f (Split-Path $p -Leaf)))) { return }
         $script:Project.Scripts[$key] = @(@($script:Project.Scripts[$key]) | Where-Object { $_ -and $_ -ne $p })
         $k = Get-ScriptKey $key $p; foreach ($m in 'ScriptConditions', 'ScriptOrder', 'ScriptDisabled', 'ScriptSeq', 'ScriptNoConsole') { Set-ScriptCondition $k '' $m }
         Update-ScriptGrid $key
@@ -1739,7 +1754,7 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
   </StackPanel>
   <RadioButton x:Name="CdAdv" GroupName="cd" Content="Espressione PowerShell (avanzato):" Margin="0,0,0,4"/>
   <TextBox x:Name="CdExpr" FontFamily="Consolas" Margin="22,0,0,4" TextWrapping="Wrap"/>
-  <TextBlock Margin="22,0,0,8" Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="Variabili: $Apps, $Manufacturer, $Model, $Serial, $ComputerName. Esempio: $Apps -contains 'MobaXterm' -and $Manufacturer -like '*HP*'"/>
+  <TextBlock Margin="22,0,0,8" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Variabili: $Apps, $Manufacturer, $Model, $Serial, $ComputerName. Esempio: $Apps -contains 'MobaXterm' -and $Manufacturer -like '*HP*'"/>
    </StackPanel>
    <StackPanel x:Name="CdRight" Grid.Column="1" Margin="20,0,0,0">
   <GroupBox x:Name="CdOrderBox" Header="Momento, rispetto alle app" Margin="0,0,0,8">
@@ -1748,11 +1763,11 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
     <RadioButton x:Name="CdOrdStart" GroupName="ord" Content="Prima di tutte le app" Margin="0,0,0,6"/>
     <DockPanel Margin="0,0,0,6"><RadioButton x:Name="CdOrdBefore" GroupName="ord" Content="Subito prima di:" Width="200" VerticalAlignment="Center"/><ComboBox x:Name="CdOrdBeforeApp"/></DockPanel>
     <DockPanel Margin="0,0,0,6"><RadioButton x:Name="CdOrdAfter" GroupName="ord" Content="Subito dopo:" Width="200" VerticalAlignment="Center"/><ComboBox x:Name="CdOrdAfterApp"/></DockPanel>
-    <TextBlock Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="Se quell'app non viene installata (non scelta nel wizard), lo script parte dopo tutte le app."/>
+    <TextBlock Foreground="#FF5F6670" TextWrapping="Wrap" Text="Se quell'app non viene installata (non scelta nel wizard), lo script parte dopo tutte le app."/>
    </StackPanel>
   </GroupBox>
   <CheckBox x:Name="CdConsole" Content="Mostra la finestra di PowerShell mentre lo script gira" Margin="0,2,0,2"/>
-  <TextBlock x:Name="CdConsoleTip" Margin="22,0,0,8" Foreground="#FF5A5A5A" TextWrapping="Wrap" Text="Senza spunta lo script gira senza console: le sue finestre si vedono lo stesso e l'output va in Apps.log."/>
+  <TextBlock x:Name="CdConsoleTip" Margin="22,0,0,8" Foreground="#FF5F6670" TextWrapping="Wrap" Text="Senza spunta lo script gira senza console: le sue finestre si vedono lo stesso e l'output va in Apps.log."/>
   <GroupBox x:Name="CdFilesBox" Header="File allegati allo script" Margin="0,4,0,8">
    <StackPanel Margin="6,6,6,4">
     <DockPanel>
@@ -1763,7 +1778,7 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
      </StackPanel>
      <ListBox x:Name="CdFiles" Height="96" SelectionMode="Extended"/>
     </DockPanel>
-    <TextBlock Foreground="#FF5A5A5A" TextWrapping="Wrap" Margin="0,4,0,0" Text="Vengono copiati nel progetto e sulla chiavetta. Lo script li trova nella cartella $env:DEPLOYBENCH_FILES, per esempio: Expand-Archive &quot;$env:DEPLOYBENCH_FILES\pacchetto.zip&quot; C:\Strumenti"/>
+    <TextBlock Foreground="#FF5F6670" TextWrapping="Wrap" Margin="0,4,0,0" Text="Vengono copiati nel progetto e sulla chiavetta. Lo script li trova nella cartella $env:DEPLOYBENCH_FILES, per esempio: Expand-Archive &quot;$env:DEPLOYBENCH_FILES\pacchetto.zip&quot; C:\Strumenti"/>
     <StackPanel x:Name="CdVars" Margin="0,8,0,0"/>
    </StackPanel>
   </GroupBox>
@@ -1776,6 +1791,7 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
 '@
     $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
     $c = @{}; foreach ($n in 'CdTitle', 'CdAlways', 'CdIf', 'CdIfPanel', 'CdJoinAnd', 'CdJoinOr', 'CdAppsAny', 'CdAppsAll', 'CdAppsOn', 'CdApps', 'CdManOn', 'CdMan', 'CdModOn', 'CdMod', 'CdNameOn', 'CdName', 'CdAdv', 'CdExpr', 'CdPreview', 'CdOk', 'CdVars', 'CdOrderBox', 'CdOrdEnd', 'CdOrdStart', 'CdOrdBefore', 'CdOrdAfter', 'CdOrdBeforeApp', 'CdOrdAfterApp', 'CdConsole', 'CdConsoleTip', 'CdFilesBox', 'CdFiles', 'CdFileAdd', 'CdFileDel', 'CdFileDir', 'CdRight', 'CdRightCol') { $c[$n] = $w.FindName($n) }
+    Set-StudioDialogStyle $w $c.CdOk
     $w.Owner = $Win; $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 20; $w.MaxWidth = [System.Windows.SystemParameters]::WorkArea.Width - 20
     $c.CdTitle.Text = (Tr 'Quando eseguire: {0}') -f $What
     # Allegati: elenco con i file gia' presenti (Src vuoto) e quelli da copiare (Src = file scelto)
@@ -1910,20 +1926,21 @@ function Select-StudioSandboxApps([string]$What, [string]$Condition, [string]$Or
         Title="DeployBench" Width="520" Height="520" WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13">
   <DockPanel Margin="14">
     <TextBlock x:Name="SaTitle" DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
-    <TextBlock x:Name="SaHelp" DockPanel.Dock="Top" Margin="0,6,0,8" TextWrapping="Wrap" Foreground="#FF5A5A5A"/>
+    <TextBlock x:Name="SaHelp" DockPanel.Dock="Top" Margin="0,6,0,8" TextWrapping="Wrap" Foreground="#FF5F6670"/>
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-      <Button x:Name="SaOk" MinWidth="150" Padding="10,3" Margin="0,0,8,0" FontWeight="SemiBold"/>
+      <Button x:Name="SaOk" MinWidth="150" Padding="10,3" Margin="0,0,8,0"/>
       <Button x:Name="SaCancel" MinWidth="90" Padding="10,3" IsCancel="True"/>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
       <Button x:Name="SaNone" Padding="10,2"/>
     </StackPanel>
-    <Border BorderBrush="#FFCCCCCC" BorderThickness="1"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SaList" Margin="6"/></ScrollViewer></Border>
+    <Border BorderBrush="#FFCDD3DB" BorderThickness="1" CornerRadius="4"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="SaList" Margin="6"/></ScrollViewer></Border>
   </DockPanel>
 </Window>
 '@)
     try { $w.Owner = $Win } catch {}
     $c = @{}; foreach ($n in 'SaTitle', 'SaHelp', 'SaOk', 'SaCancel', 'SaNone', 'SaList') { $c[$n] = $w.FindName($n) }
+    Set-StudioDialogStyle $w $c.SaOk
     $c.SaTitle.Text = (Tr 'Prova in Sandbox: {0}') -f $What
     $c.SaHelp.Text = if ($Phase -eq 'SetupComplete') { Tr "Quali app installare nella Sandbox? Come nel deploy lo script gira prima, come SYSTEM, poi si installano le app; per la condizione valgono come scelte nel wizard. Gia' spuntate: quelle che la condizione cita." }
                      else { Tr "Quali app installare prima dello script? Si installano nell'ordine della pagina Applicazioni, poi lo script gira come nel deploy. Gia' spuntate: quelle che la condizione o il momento dello script citano." }
@@ -1936,7 +1953,7 @@ function Select-StudioSandboxApps([string]$What, [string]$Condition, [string]$Or
         $cb.Content = $(if ([string]$r['Group']) { "$nm  ($([string]$r['Group']))" } else { $nm }); $cb.Tag = $r; $cb.IsChecked = [bool]$hit; $cb.Margin = '0,2,0,2'
         [void]$c.SaList.Children.Add($cb); $boxes += $cb
     }
-    if (-not $boxes.Count) { $t = New-Object System.Windows.Controls.TextBlock; $t.Text = Tr 'Il progetto non ha app: si prova solo lo script.'; $t.Foreground = '#FF5A5A5A'; [void]$c.SaList.Children.Add($t) }
+    if (-not $boxes.Count) { $t = New-Object System.Windows.Controls.TextBlock; $t.Text = Tr 'Il progetto non ha app: si prova solo lo script.'; $t.Foreground = $Win.FindResource('BrMuted'); [void]$c.SaList.Children.Add($t) }
     $c.SaNone.Add_Click({ foreach ($b in $boxes) { $b.IsChecked = $false } }.GetNewClosure())
     $res = @{ Ok = $false }
     $c.SaOk.Add_Click({ $res.Ok = $true; $w.DialogResult = $true }.GetNewClosure())
@@ -2138,7 +2155,10 @@ $UI.OsImpScan.Add_Click({ Invoke-Safe {
     if (-not (Test-StudioAdmin)) { Show-Msg "Per leggere le edizioni serve eseguire DeployBench come amministratore." 'Warning' | Out-Null; return }
     Add-OSImages $files
 } })
-$UI.OsImpRemove.Add_Click({ Remove-SelectedRows $UI.OsGrid; Update-TsColumns })
+$UI.OsImpRemove.Add_Click({
+    $n = @($UI.OsGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] }).Count
+    if ($n -and (Confirm-Msg ((Tr "Togliere dall'elenco {0} sistemi operativi importati?`n`nI file WIM/ESD restano nel workspace (cartella OS).") -f $n))) { Remove-SelectedRows $UI.OsGrid; Update-TsColumns }
+})
 
 # ---------------------------------------------------------------- Sequenze di attivita' e profili
 $UI.TsTypeCol.ItemsSource = @('Client', 'Server', 'Capture')
@@ -2156,9 +2176,17 @@ function Update-StepFilter {
     $id = if ($ts) { [string]$ts['Id'] } else { '\0' }
     $script:Tables.TaskSteps.DefaultView.RowFilter = "Ts = '$($id.Replace("'", "''"))'"
     $UI.TsStepsTitle.Text = if ($ts) { (Tr "Passi della sequenza selezionata") + ": $($ts['Name'])" } else { Tr "Passi della sequenza selezionata" }
-    foreach ($b in 'TsStepAdd', 'TsStepScript', 'TsStepRemove', 'TsStepUp', 'TsStepDown', 'TsStepCond') { $UI[$b].IsEnabled = [bool]$ts }
+    foreach ($b in 'TsStepAdd', 'TsStepScript') { $UI[$b].IsEnabled = [bool]$ts }
+    # azioni sul passo e sulla sequenza: solo con una riga selezionata
+    Update-StepButtons
+    foreach ($b in 'TsCopy', 'TsRemove') { $UI[$b].IsEnabled = [bool]$ts }
+}
+function Update-StepButtons {
+    $on = ($null -ne (Get-SelectedTs)) -and ($UI.TsStepGrid.SelectedItem -is [System.Data.DataRowView])
+    foreach ($b in 'TsStepRemove', 'TsStepUp', 'TsStepDown', 'TsStepCond') { $UI[$b].IsEnabled = $on }
 }
 $UI.TsGrid.Add_SelectionChanged({ Invoke-Safe { Update-StepFilter } })
+$UI.TsStepGrid.Add_SelectionChanged({ Update-StepButtons })
 $UI.TsNew.Add_Click({ Invoke-Safe {
     $id = Get-NextId 'TaskSequences' 'TS'
     $pf = @($script:Project.SelectionProfiles | ForEach-Object { [string]$_.Name } | Where-Object { $_ })[0]; if (-not $pf) { $pf = Tr 'Tutto' }
@@ -2196,7 +2224,10 @@ $UI.TsStepScript.Add_Click({ Invoke-Safe {
         Add-TableRow 'TaskSteps' @{ Ts = [string]$ts['Id']; Enabled = $true; Name = [IO.Path]::GetFileNameWithoutExtension($leaf); Phase = 'PostInstall'; Type = 'Script'; Value = $rel }
     }
 } })
-$UI.TsStepRemove.Add_Click({ Remove-SelectedRows $UI.TsStepGrid })
+$UI.TsStepRemove.Add_Click({
+    $n = @($UI.TsStepGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] }).Count
+    if ($n -and (Confirm-Msg ((Tr 'Rimuovere {0} passi dalla sequenza?') -f $n))) { Remove-SelectedRows $UI.TsStepGrid }
+})
 $UI.TsStepCond.Add_Click({
     $UI.TsStepGrid.CommitEdit() | Out-Null
     $rv = $UI.TsStepGrid.SelectedItem
@@ -2217,8 +2248,8 @@ $UI.TsStepDown.Add_Click({ Invoke-Safe { Move-StepRow 1 } })
 
 # Finestra di scelta multipla (profili di selezione)
 function Select-FromList([string]$Title, [string[]]$Items, [string[]]$Checked) {
-    $w = New-Object System.Windows.Window; $w.Title = Tr $Title; $w.Width = 420; $w.Height = 480; $w.Owner = $Win; $w.WindowStartupLocation = 'CenterOwner'; $w.FontFamily = 'Segoe UI'
-    $dp = New-Object System.Windows.Controls.DockPanel; $dp.Margin = '10'
+    $w = New-Object System.Windows.Window; $w.Title = Tr $Title; $w.Width = 420; $w.Height = 480; $w.Owner = $Win; $w.WindowStartupLocation = 'CenterOwner'; $w.FontFamily = 'Segoe UI'; $w.ShowInTaskbar = $false
+    $dp = New-Object System.Windows.Controls.DockPanel; $dp.Margin = '14'
     $bar = New-Object System.Windows.Controls.StackPanel; $bar.Orientation = 'Horizontal'; $bar.HorizontalAlignment = 'Right'; $bar.Margin = '0,8,0,0'
     [System.Windows.Controls.DockPanel]::SetDock($bar, 'Bottom')
     $ok = New-Object System.Windows.Controls.Button; $ok.Content = 'OK'; $ok.IsDefault = $true; $ok.MinWidth = 80; $ok.Margin = '0,0,6,0'; $ok.Add_Click({ $w.DialogResult = $true })
@@ -2229,13 +2260,17 @@ function Select-FromList([string]$Title, [string[]]$Items, [string[]]$Checked) {
     foreach ($i in $Items) { $cb = New-Object System.Windows.Controls.CheckBox; $cb.Content = $i; $cb.IsChecked = (@($Checked) -contains $i); [void]$lb.Items.Add($cb) }
     $all.IsChecked = (@($Checked) -contains '*')
     [void]$dp.Children.Add($bar); [void]$dp.Children.Add($all); [void]$dp.Children.Add($lb); $w.Content = $dp
+    $w.FontSize = 13; Set-StudioDialogStyle $w $ok
     if (-not $w.ShowDialog()) { return $null }
     if ($all.IsChecked) { return '*' }
     (@($lb.Items | Where-Object { $_.IsChecked } | ForEach-Object { [string]$_.Content }) -join ';')
 }
 function Get-SelectedProfile { $rv = $UI.ProfGrid.SelectedItem; if ($rv -is [System.Data.DataRowView]) { $rv } else { Show-Msg 'Seleziona prima un profilo.' | Out-Null; $null } }
 $UI.ProfNew.Add_Click({ Invoke-Safe { Add-TableRow 'SelectionProfiles' @{ Name = (Tr "Profilo $($script:Tables.SelectionProfiles.Rows.Count + 1)"); Apps = '*'; Drivers = '*' }; Update-TsColumns } })
-$UI.ProfRemove.Add_Click({ Remove-SelectedRows $UI.ProfGrid; Update-TsColumns })
+$UI.ProfRemove.Add_Click({
+    $n = @($UI.ProfGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] }).Count
+    if ($n -and (Confirm-Msg ((Tr "Rimuovere {0} profili di selezione?`n`nLe sequenze di attivita' che li usano vanno aggiornate.") -f $n))) { Remove-SelectedRows $UI.ProfGrid; Update-TsColumns }
+})
 $UI.ProfPickApps.Add_Click({ Invoke-Safe {
     $p = Get-SelectedProfile; if (-not $p) { return }
     Export-Tables
@@ -2306,9 +2341,23 @@ $Win.Add_Closing({
     }
 })
 
+# ---------------------------------------------------------------- Pulsanti legati alla selezione
+# In tutte le tabelle le azioni sulla riga selezionata restano spente finche' non si seleziona una riga
+# (Applicazioni e passi delle sequenze hanno la loro funzione: Update-AppSelButtons, Update-StepButtons)
+$SelectionButtons = [ordered]@{
+    OsGrid = @('OsImpRemove'); OsOffline = @('OsOffRemove'); DrvCustom = @('DrvRemove')
+    ProfGrid = @('ProfPickApps', 'ProfPickDrivers', 'ProfRemove'); ApList = @('ApRemove'); PpList = @('PpRemove')
+}
+foreach ($k in @((Get-StudioScriptDirs).Keys)) { $SelectionButtons["ScGrid$k"] = @(foreach ($a in 'Edit', 'Up', 'Down', 'Del', 'Cond', 'Test') { if ($UI["Sc$a$k"]) { "Sc$a$k" } }) }
+function Update-SelectionButtons([string]$Grid) {
+    $on = $null -ne $UI[$Grid].SelectedItem
+    foreach ($b in $SelectionButtons[$Grid]) { $UI[$b].IsEnabled = $on }
+}
+foreach ($g in @($SelectionButtons.Keys)) { if ($UI[$g]) { $UI[$g].Add_SelectionChanged({ Update-SelectionButtons ([string]$this.Name) }) } }
+
 # ---------------------------------------------------------------- Avvio
 $UI.StatusAdmin.Text = Tr $(if (Test-StudioAdmin) { 'Amministratore' } else { 'NON amministratore: le build falliranno' })
-if (-not (Test-StudioAdmin)) { $UI.StatusAdmin.Foreground = [System.Windows.Media.Brushes]::Firebrick }
+if (-not (Test-StudioAdmin)) { $UI.StatusAdmin.Foreground = $Win.FindResource('BrError') }
 $osd = Get-Module OSD -ListAvailable | Sort-Object Version -Descending | Select-Object -First 1
 $UI.StatusOSD.Text = Tr $(if ($osd) { "OSD $($osd.Version)" } else { 'Modulo OSD non installato' })
 Update-Recent
@@ -2324,10 +2373,10 @@ function Update-WelcomePrereq {
     if (-not $osd) { $miss += Tr 'modulo PowerShell OSD' }
     if ($miss.Count) {
         $UI.WelPrereqInfo.Text = Tr $("Prima di creare la prima ISO mancano: " + ($miss -join ', ') + ". Premi 'Installa prerequisiti': installa tutto con un clic (serve Internet).")
-        $UI.WelPrereqInfo.Foreground = [System.Windows.Media.Brushes]::Firebrick
+        $UI.WelPrereqInfo.Foreground = $Win.FindResource('BrError')
     } else {
         $UI.WelPrereqInfo.Text = Tr $("Tutto pronto: Windows ADK $($as.AdkVersion), add-on WinPE e modulo OSD $($osd.Version).")
-        $UI.WelPrereqInfo.Foreground = [System.Windows.Media.Brushes]::SeaGreen
+        $UI.WelPrereqInfo.Foreground = $Win.FindResource('BrOk')
     }
 }
 try { Update-WelcomePrereq } catch { $UI.WelPrereqInfo.Text = $_.Exception.Message }

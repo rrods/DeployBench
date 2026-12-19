@@ -1,5 +1,14 @@
 {
     "strings":  {
+        "Integrazioni":  "Integrations",
+        "Vai a Crea l\u0027ISO":  "Go to Create the ISO",
+        "Rimuovere {0} passi dalla sequenza?":  "Remove {0} steps from the sequence?",
+        "Rimuovere {0} profili di selezione?\n\nLe sequenze di attivita\u0027 che li usano vanno aggiornate.":  "Remove {0} selection profiles?\n\nTask sequences that use them need to be updated.",
+        "Togliere dall\u0027elenco {0} sistemi operativi importati?\n\nI file WIM/ESD restano nel workspace (cartella OS).":  "Remove {0} imported operating systems from the list?\n\nThe WIM/ESD files stay in the workspace (OS folder).",
+        "Togliere {0} versioni dall\u0027elenco da includere nell\u0027ISO?\n\nI file gia\u0027 scaricati restano nel workspace (cartella OS).":  "Remove {0} versions from the list to include in the ISO?\n\nFiles already downloaded stay in the workspace (OS folder).",
+        "Togliere dall\u0027elenco {0} applicazioni?\n\nLe loro cartelle in Apps restano nel progetto e finiscono ancora nell\u0027ISO: se non servono piu\u0027, eliminale dalla cartella Apps del workspace.":  "Remove {0} applications from the list?\n\nTheir folders in Apps stay in the project and still end up in the ISO: if you no longer need them, delete them from the workspace Apps folder.",
+        "Togliere {0} dall\u0027elenco di questa fase?\n\nIl file resta nella cartella degli script.":  "Remove {0} from the list of this phase?\n\nThe file stays in the scripts folder.",
+        "Eliminare definitivamente {0} dal workspace?\n\nIl file non va nel Cestino.":  "Permanently delete {0} from the workspace?\n\nThe file does not go to the Recycle Bin.",
         "Durante il deploy scrivi i log sulla chiavetta":  "During the deployment, write the logs to the USB stick",
         "Spento: durante l\u0027installazione nessun file viene scritto sulla chiavetta; i log restano sul PC in C:\\Windows\\Logs\\DeployBench. Acceso: i log anche in OSDCloud\\Logs e OSDCloudLogs. Su una deployment share i log si scrivono sempre.":  "Off: nothing is written to the USB stick during the installation; the logs stay on the PC in C:\\Windows\\Logs\\DeployBench. On: the logs also go to OSDCloud\\Logs and OSDCloudLogs. On a deployment share the logs are always written.",
         "Spostare nel Cestino anche le cartelle dei driver dal progetto ({0})?\r\n\r\n{1}\r\n\r\nSi\u0027 = spariscono dal progetto, e dall\u0027ISO alla prossima sincronizzazione o build.\r\nNo = restano nel progetto: finiscono ancora nell\u0027ISO e il wizard puo\u0027 usarle.":  "Also move the driver folders out of the project to the Recycle Bin ({0})?\r\n\r\n{1}\r\n\r\nYes = they leave the project, and the ISO at the next sync or build.\r\nNo = they stay in the project: they still go into the ISO and the wizard can use them.",
