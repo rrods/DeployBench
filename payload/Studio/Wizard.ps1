@@ -49,11 +49,11 @@ function Test-Net { try { $r = Invoke-WebRequest 'http://www.msftconnecttest.com
 function Get-StaticChecks($OsdRoot, $Deploy) {
     $r = @()
     if ($Deploy.OS.Source -eq 'CustomWim') {
-        $wim = Join-Path $OsdRoot $Deploy.OS.CustomWim
-        if (-not (Test-Path $wim)) { $wims = @(Get-ChildItem (Join-Path $OsdRoot "OS") -Recurse -Include *.wim, *.esd -ErrorAction SilentlyContinue); $wim = if ($wims) { $wims[0].FullName } else { $null } }
-        if (-not $wim) { $r += New-Check 'FAIL' (T "Immagine Windows non trovata in OSDCloud\OS") }
+        # Solo il file scelto nel progetto: un altro WIM sulla chiavetta sarebbe un Windows diverso
+        $wim = Join-Path $OsdRoot ([string]$Deploy.OS.CustomWim)
+        if (-not $Deploy.OS.CustomWim -or -not (Test-Path -LiteralPath $wim -PathType Leaf)) { $r += New-Check 'FAIL' ((T "Immagine Windows non trovata in OSDCloud\OS") + $(if ($Deploy.OS.CustomWim) { ": $($Deploy.OS.CustomWim)" } else { '' })) }
         else {
-            $f = Get-Item $wim
+            $f = Get-Item -LiteralPath $wim
             if ($f.Extension -eq '.swm') { $r += New-Check 'FAIL' ((T "{0}: immagine divisa (.swm) non supportata da OSDCloud. Usa un .wim unico su chiavetta NTFS") -f $f.Name) }
             $r += New-Check 'OK' ("Windows: " + $f.Name + " (" + [math]::Round($f.Length / 1GB, 1) + " GB)")
             try { $img = Get-WindowsImage -ImagePath $wim -Index ([int]$Deploy.OS.ImageIndex) -ErrorAction Stop; $r += New-Check 'OK' ((T "Indice {0} = {1}") -f $Deploy.OS.ImageIndex, $img.ImageName) } catch { $r += New-Check 'WARN' ((T "Indice {0} non leggibile") -f $Deploy.OS.ImageIndex) }
@@ -258,7 +258,7 @@ try {
         $HLine = New-Object System.Windows.Forms.Label; $HLine.Dock = "Bottom"; $HLine.Height = 2; $HLine.BorderStyle = "Fixed3D"; $Header.Controls.Add($HLine)
         $TitleLbl = New-Ctl 'System.Windows.Forms.Label' 18 10 ($fw - 40) 24 $Title
         $TitleLbl.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold); $Header.Controls.Add($TitleLbl)
-        $osText = if ($Deploy.OS.Source -eq 'CustomWim' -and $Deploy.OS.ImageName) { "$($Deploy.OS.ImageName) $($Deploy.OS.ImageVersion)".Trim() } elseif ($Deploy.OS.Source -eq 'CustomWim') { (T "Immagine {0}, indice {1}") -f (Split-Path $Deploy.OS.CustomWim -Leaf), $Deploy.OS.ImageIndex } elseif ($Deploy.OS.Source -eq 'Url') { (T "Immagine da URL, indice {0}") -f $Deploy.OS.ImageIndex } else { "$($Deploy.OS.Name) $($Deploy.OS.Edition) $($Deploy.OS.Language)" }
+        $osText = if ($Deploy.OS.Source -eq 'CustomWim' -and $Deploy.OS.ImageName) { "$($Deploy.OS.ImageName) $($Deploy.OS.ImageVersion)".Trim() } elseif ($Deploy.OS.Source -eq 'CustomWim') { (T "Immagine {0}, indice {1}") -f (([string]$Deploy.OS.CustomWim) -split '[\\/]')[-1], $Deploy.OS.ImageIndex } elseif ($Deploy.OS.Source -eq 'Url') { (T "Immagine da URL, indice {0}") -f $Deploy.OS.ImageIndex } else { "$($Deploy.OS.Name) $($Deploy.OS.Edition) $($Deploy.OS.Language)" }
         $Ver = New-Ctl 'System.Windows.Forms.Label' 20 36 ($fw - 40) 20 ("$osText   |   " + ((T "{0} app   |   {1} pacchetti driver") -f $Catalog.Count, ($Options.Count - 1)) + $(if ($Deploy.Created) { "   |   " + ((T "chiavetta del {0} (DeployBench {1})") -f ([string]$Deploy.Created -replace 'T', ' ' -replace ':\d\d$', ''), $Deploy.Studio) } else { '' }))
         $Ver.ForeColor = $cGray; $Ver.Font = New-Object System.Drawing.Font("Segoe UI", 8.5); $Header.Controls.Add($Ver)
 

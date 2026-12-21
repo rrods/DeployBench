@@ -370,6 +370,21 @@ function Save-Project([switch]$Quiet) {
     return $true
 }
 
+# Salva dell'utente (barra, menu, Ctrl+S): salva e porta subito le modifiche nel supporto (Config e Media\OSDCloud),
+# cosi' non serve una sincronizzazione a parte. I salvataggi automatici (-Quiet) non copiano nulla.
+function Save-ProjectAndSync {
+    if (-not (Save-Project)) { return }
+    # Durante una build o un import i file sono in uso: la copia la fa il prossimo Salva (o la build)
+    if ($script:Job -and -not $script:Job.Process.HasExited) { Write-Activity ((Tr "Supporto non aggiornato, operazione in corso: {0}. Salva di nuovo quando e' finita.") -f $script:Job.Name); return }
+    Write-Activity (Tr "Aggiornamento del supporto: con file grandi puo' richiedere qualche minuto...")
+    [System.Windows.Input.Mouse]::OverrideCursor = [System.Windows.Input.Cursors]::Wait
+    try {
+        $Win.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)   # mostra il messaggio prima della copia; Render e non Background: clic e tasti in coda non devono far ripartire il salvataggio
+        foreach ($l in (Sync-StudioWorkspace $script:Project)) { Write-Activity $l }
+        Update-AfterSync
+    } finally { [System.Windows.Input.Mouse]::OverrideCursor = $null }
+}
+
 # Prima di aprire o creare un altro progetto: salva quello aperto (le modifiche non salvate andrebbero perse).
 # Da chiamare PRIMA di Import-StudioProject: se si riapre lo stesso progetto, si rilegge la versione appena salvata.
 function Save-BeforeSwitch {
@@ -847,7 +862,7 @@ $UI.WelNew.Add_Click({ if (New-ProjectInteractive) { Show-Page 'PgOverview' } })
 $UI.MnuOpen.Add_Click({ Open-ProjectInteractive })
 $UI.WelOpen.Add_Click({ Open-ProjectInteractive })
 $UI.WelRecent.Add_MouseDoubleClick({ if ($UI.WelRecent.SelectedItem) { Invoke-Safe { if (-not (Save-BeforeSwitch)) { return }; Open-Project (Import-StudioProject $UI.WelRecent.SelectedItem); Show-Page 'PgOverview' } } })
-$UI.MnuSave.Add_Click({ Invoke-Safe { [void](Save-Project) } })
+$UI.MnuSave.Add_Click({ Invoke-Safe { Save-ProjectAndSync } })
 $UI.MnuLangIt.IsChecked = ($script:Lang -eq 'it'); $UI.MnuLangEn.IsChecked = ($script:Lang -eq 'en')
 foreach ($pair in @(@('MnuLangIt', 'it'), @('MnuLangEn', 'en'))) {
     $UI[$pair[0]].Tag = $pair[1]
@@ -937,7 +952,6 @@ $UI.MnuBackupRestore.Add_Click({
 })
 $UI.MnuExit.Add_Click({ $Win.Close() })
 $UI.MnuValidate.Add_Click({ if ($script:Project) { Show-Page 'PgOverview'; $UI.OvValidate.RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Button]::ClickEvent))) } })
-$UI.MnuSync.Add_Click({ if ($script:Project) { Invoke-Safe { if ($script:Job -and -not $script:Job.Process.HasExited) { Show-Msg ((Tr "C'e' gia' un'operazione in corso: {0}") -f $script:Job.Name) 'Warning' | Out-Null; return }; [void](Save-Project -Quiet); foreach ($l in (Sync-StudioWorkspace $script:Project)) { Write-Activity $l }; Update-AfterSync } } })
 $UI.MnuPcId.Add_Click({
     $exe = Get-StudioPcIdExe
     if ($exe) { Start-Process $exe } else { Show-Msg "Impossibile creare IdentificaPC.exe: csc.exe di .NET Framework 4 non trovato." 'Warning' }
@@ -1175,17 +1189,18 @@ $UI.DrvExport.Add_Click({
     Add-TableRow 'Custom' @{ Vendor = $v; Model = $m; Inf = ''; Source = 'Export-WindowsDriver (questo PC)' }
     Start-Action 'Custom' "Esporta driver di questo PC" @{ Body = "    New-Item -ItemType Directory -Force -Path $(ConvertTo-PSLiteral $dest) | Out-Null`r`n    Export-WindowsDriver -Online -Destination $(ConvertTo-PSLiteral $dest) | Select-Object ClassName, ProviderName, Version | Format-Table -AutoSize | Out-Host" } -NoOSD -NoSync
 })
-# Rimuovi: la cartella dei driver va tolta anche dal progetto, altrimenti la sincronizzazione la copia ancora
+# Rimuovi: la cartella dei driver va tolta anche dal progetto, altrimenti Salva e la build la copiano ancora
 # nell'ISO (Media) e il wizard continua a usarla. Si chiede: Si' = riga + cartella nel Cestino, No = solo dall'elenco
 $UI.DrvRemove.Add_Click({
     $sel = @($UI.DrvCustom.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] })
     if (-not $sel.Count -or -not $script:Project) { return }
-    $dirs = @($sel | ForEach-Object { Join-Path $script:Project.Workspace ("Drivers\" + [string]$_.Row['Vendor'] + "\" + [string]$_.Row['Model']) } | Where-Object { [string]$_ -and (Test-Path -LiteralPath $_) })
+    # Solo righe complete: senza produttore o cartella il percorso sarebbe tutta Drivers (o tutto il produttore)
+    $dirs = @($sel | Where-Object { ([string]$_.Row['Vendor']).Trim(' .\/') -and ([string]$_.Row['Model']).Trim(' .\/') } | ForEach-Object { Join-Path $script:Project.Workspace ("Drivers\" + [string]$_.Row['Vendor'] + "\" + [string]$_.Row['Model']) } | Where-Object { [string]$_ -and (Test-Path -LiteralPath $_) })
     $del = $false
     if ($dirs.Count) {
         $size = (Get-ChildItem -LiteralPath $dirs -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
         $names = ($dirs | ForEach-Object { '  ' + $_.Substring($script:Project.Workspace.Length + 1) }) -join "`r`n"
-        $msg = (Tr "Spostare nel Cestino anche le cartelle dei driver dal progetto ({0})?`r`n`r`n{1}`r`n`r`nSi' = spariscono dal progetto, e dall'ISO alla prossima sincronizzazione o build.`r`nNo = restano nel progetto: finiscono ancora nell'ISO e il wizard puo' usarle.") -f (Format-Size ([double]$size)), $names
+        $msg = (Tr "Spostare nel Cestino anche le cartelle dei driver dal progetto ({0})?`r`n`r`n{1}`r`n`r`nSi' = spariscono dal progetto, e dall'ISO alla prossima creazione.`r`nNo = restano nel progetto: finiscono ancora nell'ISO e il wizard puo' usarle.") -f (Format-Size ([double]$size)), $names
         $r = Show-Msg $msg 'Question' 'YesNoCancel'
         if ([string]$r -eq 'Cancel') { return }
         $del = ([string]$r -eq 'Yes')
@@ -1987,7 +2002,6 @@ foreach ($ph in 'SetupComplete', 'Desktop') {
 }
 # Supporti
 $UI.BuBuild.Add_Click({ Start-Action 'Build' 'Build completa' @{ Template = [bool]$UI.BuTemplate.IsChecked; Workspace = [bool]$UI.BuWorkspace.IsChecked; ISO = [bool]$UI.BuIso.IsChecked } })
-$UI.BuSync.Add_Click({ Invoke-Safe { if ($script:Job -and -not $script:Job.Process.HasExited) { Show-Msg ((Tr "C'e' gia' un'operazione in corso: {0}") -f $script:Job.Name) 'Warning' | Out-Null; return }; [void](Save-Project -Quiet); foreach ($l in (Sync-StudioWorkspace $script:Project)) { Write-Activity $l }; Update-AfterSync } })
 $UI.BuIsoOnly.Add_Click({ if (-not (Test-Path "$($script:Project.Workspace)\Media\sources\boot.wim")) { Show-Msg "Il workspace non ha ancora l'immagine di avvio: esegui prima la build." 'Warning' | Out-Null; return }; Start-Action 'NewISO' 'Crea ISO' })
 $UI.BuOpenIso.Add_Click({ $iso = Get-ChildItem "$($script:Project.Workspace)\*.iso" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($iso) { Start-Process explorer.exe "/select,`"$($iso.FullName)`"" } else { Show-Msg "Nessuna ISO nel workspace: crea prima l'ISO." 'Warning' | Out-Null } })
 $UI.BuRufus.Add_Click({ Start-Process 'https://rufus.ie' })
@@ -2053,9 +2067,9 @@ $PageActions = @{
     PgAutopilot = @('ApAdd', 'PpAdd')
     PgDomain    = @('DjProvision', 'DjOpen', 'UsCopy')
     PgShare     = @('ShPublish', 'ShOpen', 'ShWds')
-    PgMedia     = @('BuBuild', 'BuIsoOnly', 'BuOpenIso', 'VmNew', 'BuSync', 'BuScript')
+    PgMedia     = @('BuBuild', 'BuIsoOnly', 'BuOpenIso', 'VmNew', 'BuScript')
 }
-$GlobalActions = [ordered]@{ 'Salva' = 'TbSave'; 'Verifica progetto' = 'TbValidate'; 'Sincronizza configurazione' = 'TbSync'; 'Build completa' = 'TbBuild'; 'Aggiorna' = 'TbRefresh'; 'Guida' = 'TbHelp' }
+$GlobalActions = [ordered]@{ 'Salva' = 'TbSave'; 'Verifica progetto' = 'TbValidate'; 'Build completa' = 'TbBuild'; 'Aggiorna' = 'TbRefresh'; 'Guida' = 'TbHelp' }
 
 function Invoke-UIButton($b) { if ($b -and $b.IsEnabled) { $b.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))) } }
 function Get-ButtonText($b) { $c = $b.Content; if ($c -is [string]) { return ($c -replace '_', '') }; if ($b.ToolTip -is [string]) { return $b.ToolTip }; '' }
@@ -2102,9 +2116,8 @@ function Move-History([int]$Delta) {
 $UI.TbBack.Add_Click({ Move-History -1 })
 $UI.TbFwd.Add_Click({ Move-History 1 })
 $UI.TbRefresh.Add_Click({ if ($script:Project) { Invoke-Safe { Export-Bindings; Update-Page $script:CurrentPage; Update-Actions $script:CurrentPage } } })
-$UI.TbSave.Add_Click({ Invoke-Safe { [void](Save-Project) } })
+$UI.TbSave.Add_Click({ Invoke-Safe { Save-ProjectAndSync } })
 $UI.TbValidate.Add_Click({ $UI.MnuValidate.RaiseEvent((New-Object System.Windows.RoutedEventArgs ([System.Windows.Controls.MenuItem]::ClickEvent))) })
-$UI.TbSync.Add_Click({ Invoke-UIButton $UI.BuSync })
 $UI.TbBuild.Add_Click({ if ($script:Project) { Show-Page 'PgMedia'; Invoke-UIButton $UI.BuBuild } })
 $UI.TbHelp.Add_Click({ Open-Guide })
 $UI.MnuViewRefresh.Add_Click({ Invoke-UIButton $UI.TbRefresh })
@@ -2114,6 +2127,8 @@ $UI.MnuViewActivity.Add_Click({ if ([bool]$UI.MnuViewActivity.IsChecked -ne ($UI
 # ---------------------------------------------------------------- Sistemi operativi importati
 function Get-NextId([string]$Table, [string]$Prefix) {
     $ids = @($script:Tables[$Table].Rows | Where-Object { $_.RowState -ne 'Deleted' } | ForEach-Object { [string]$_['Id'] })
+    # Id di un Windows rimosso ma ancora scritto in una sequenza: non si riusa, la sequenza installerebbe un altro Windows
+    if ($Table -eq 'OperatingSystems') { $ids += @($script:Tables.TaskSequences.Rows | Where-Object { $_.RowState -ne 'Deleted' } | ForEach-Object { [string]$_['OS'] }) }
     $n = 1; while ($ids -contains "$Prefix$n") { $n++ }; "$Prefix$n"
 }
 function Get-WsRelative([string]$Path) {
@@ -2161,18 +2176,20 @@ $UI.OsImpScan.Add_Click({ Invoke-Safe {
     Add-OSImages $files
 } })
 # File delle righe da togliere: Free = eliminabili, Used = ancora usati da un'altra edizione in elenco (un WIM ne contiene
-# piu' d'una) o dall'immagine personalizzata. Solo file dentro il workspace.
+# piu' d'una), Custom = quello di Free scelto come immagine personalizzata del progetto. Solo file dentro il workspace.
 function Get-OsRemovalFiles($Rows) {
     $ws = [IO.Path]::GetFullPath($script:Project.Workspace.TrimEnd('\') + '\')
     $full = { param($f) if ($f) { try { [IO.Path]::GetFullPath([IO.Path]::Combine($ws, [string]$f)) } catch {} } }
     $keep = @($script:Tables.OperatingSystems.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $Rows -notcontains $_ } | ForEach-Object { & $full $_['File'] })
+    $custom = $null
     if ([string](($script:Bound | Where-Object { $_.Tag -eq 'c:OS.Source' }).SelectedItem.Tag) -eq 'CustomWim') {
-        $keep += & $full (($script:Bound | Where-Object { $_.Tag -eq 's:OS.CustomWim' }).Text)
+        $custom = & $full (($script:Bound | Where-Object { $_.Tag -eq 's:OS.CustomWim' }).Text)
     }
     $files = @($Rows | ForEach-Object { & $full $_['File'] } | Sort-Object -Unique | Where-Object { $_.StartsWith($ws, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $_ -PathType Leaf) })
-    @{ Free = @($files | Where-Object { $keep -notcontains $_ }); Used = @($files | Where-Object { $keep -contains $_ }) }
+    $free = @($files | Where-Object { $keep -notcontains $_ })
+    @{ Free = $free; Used = @($files | Where-Object { $keep -contains $_ }); Custom = @($free | Where-Object { $_ -eq $custom }) }
 }
-# Rimuovi: come per i driver, il file va tolto anche dal progetto, altrimenti la sincronizzazione lo copia ancora
+# Rimuovi: come per i driver, il file va tolto anche dal progetto, altrimenti Salva e la build lo copiano ancora
 # nell'ISO (Media). Si chiede: Si' = riga + file nel Cestino, No = solo dall'elenco
 $UI.OsImpRemove.Add_Click({ Invoke-Safe {
     $rows = @($UI.OsGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] } | ForEach-Object { $_.Row })
@@ -2180,11 +2197,12 @@ $UI.OsImpRemove.Add_Click({ Invoke-Safe {
     $files = Get-OsRemovalFiles $rows
     $list = { param($l) ($l | ForEach-Object { '  ' + (Get-WsRelative $_) }) -join "`r`n" }
     $msg = (Tr "Togliere dall'elenco {0} sistemi operativi importati?") -f $rows.Count
-    if ($files.Used.Count) { $msg += "`r`n`r`n" + ((Tr "Questi file restano nel progetto: li usa un'altra edizione in elenco o l'immagine personalizzata.`r`n{0}") -f (& $list $files.Used)) }
+    if ($files.Used.Count) { $msg += "`r`n`r`n" + ((Tr "Questi file restano nel progetto: li usa un'altra edizione in elenco.`r`n{0}") -f (& $list $files.Used)) }
     $del = $false
     if ($files.Free.Count) {
         $size = (Get-Item -LiteralPath $files.Free | Measure-Object Length -Sum).Sum
-        $msg += "`r`n`r`n" + ((Tr "Spostare nel Cestino anche i file dal progetto ({0})?`r`n{1}`r`n`r`nSi' = spariscono dal progetto, e dall'ISO alla prossima sincronizzazione o build.`r`nNo = restano nella cartella OS: finiscono ancora nell'ISO se i contenuti sono inclusi.") -f (Format-Size ([double]$size)), (& $list $files.Free))
+        $msg += "`r`n`r`n" + ((Tr "Spostare nel Cestino anche i file dal progetto ({0})?`r`n{1}`r`n`r`nSi' = spariscono dal progetto, e dall'ISO alla prossima creazione.`r`nNo = restano nella cartella OS: finiscono ancora nell'ISO se i contenuti sono inclusi.") -f (Format-Size ([double]$size)), (& $list $files.Free))
+        if ($files.Custom.Count) { $msg += "`r`n`r`n" + (Tr "ATTENZIONE: fra questi c'e' il Windows scelto per l'installazione (immagine personalizzata). Con Si' dovrai sceglierne un altro in questa pagina.") }
         $r = [string](Show-Msg $msg 'Question' 'YesNoCancel')
         if ($r -eq 'Cancel') { return }
         $del = ($r -eq 'Yes')
@@ -2381,7 +2399,7 @@ $UI.JobToggle.Add_Click({
 
 # Scorciatoie e chiusura
 $Win.Add_KeyDown({ param($s, $e)
-    if ($e.Key -eq 'S' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Control') { Invoke-Safe { [void](Save-Project) }; $e.Handled = $true }
+    if ($e.Key -eq 'S' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Control') { Invoke-Safe { Save-ProjectAndSync }; $e.Handled = $true }
     elseif ($e.Key -eq 'F1') { Open-Guide; $e.Handled = $true }
     elseif ($e.Key -eq 'F5') { Invoke-UIButton $UI.TbRefresh; $e.Handled = $true }
     elseif ($e.Key -eq 'Back' -and [System.Windows.Input.Keyboard]::Modifiers -eq 'Alt') { Move-History -1; $e.Handled = $true }

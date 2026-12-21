@@ -226,6 +226,9 @@ function Resolve-StudioOS($Deploy, $Ts) {
             return [pscustomobject]@{ Source = 'CustomWim'; CustomWim = [string]$o.File; ImageIndex = [int]$o.Index; ImageName = [string]$o.ImageName; ImageVersion = [string]$o.Version
                 Name = [string]$o.Name; Edition = ''; Language = [string]$Deploy.OS.Language; Activation = ''; Server = [bool]$o.Server; Imported = $true }
         }
+        # Windows della sequenza non piu' in elenco: mai quello del progetto al suo posto, il file inesistente ferma il wizard
+        return [pscustomobject]@{ Source = 'CustomWim'; CustomWim = "OS\$($Ts.OS)"; ImageIndex = 1; ImageName = ''; ImageVersion = ''
+            Name = [string]$Ts.OS; Edition = ''; Language = [string]$Deploy.OS.Language; Activation = ''; Server = $false; Imported = $true }
     }
     $Deploy.OS
 }

@@ -117,16 +117,19 @@ $ImageItem = $null
 if ($Deploy.OS.Source -eq 'CustomWim') {
     # File e indice esatti (con -FindImageFile OSDCloud chiederebbe quale WIM e quale indice)
     $wimPath = Join-Path $Osd ([string]$Deploy.OS.CustomWim)
-    if (-not (Test-Path $wimPath)) { $w = Get-ChildItem (Join-Path $Osd 'OS') -Recurse -Include *.wim, *.esd -ErrorAction SilentlyContinue | Select-Object -First 1; if ($w) { $wimPath = $w.FullName } }
-    if (Test-Path $wimPath) {
-        $ImageItem = Get-Item $wimPath; Write-Host ((T "Immagine: {0}, indice {1}") -f $wimPath, [int]$Deploy.OS.ImageIndex)
-        # Start-OSDCloud senza parametri immagine usa il set 'Default': chiede edizione, attivazione e lingua e poi
-        # cerca il Feature Update su internet (offline si ferma). Con -OSImageIndex si passa al set 'CustomImage' e
-        # l'immagine gia' impostata in $Global:StartOSDCloudGUI (copiata in StartOSDCloud) viene usata senza domande.
-        if ('OSImageIndex' -in $Pk) { $Run.OSImageIndex = [int]$Deploy.OS.ImageIndex }
-        $Global:StartOSDCloudGUI = [ordered]@{ ImageFileItem = $ImageItem; ImageFileFullName = $ImageItem.FullName; ImageFileName = $ImageItem.Name; OSImageIndex = [int]$Deploy.OS.ImageIndex }
+    # Manca il file scelto: ci si ferma prima di toccare il disco. Un altro WIM trovato in OS sarebbe un Windows diverso
+    if (-not $Deploy.OS.CustomWim -or -not (Test-Path -LiteralPath $wimPath -PathType Leaf)) {
+        if ($Job) { Stop-Job $Job -ErrorAction SilentlyContinue; Remove-Job $Job -Force -ErrorAction SilentlyContinue }
+        Remove-Item $OldMark -Force -ErrorAction SilentlyContinue
+        Read-Host ((T "Immagine Windows non trovata in OSDCloud\OS") + ": $($Deploy.OS.CustomWim). " + (T "Installazione annullata, il disco non e' stato toccato. Premi Invio"))
+        return
     }
-    else { $Run.FindImageFile = $true; $Run.OSImageIndex = [int]$Deploy.OS.ImageIndex }
+    $ImageItem = Get-Item -LiteralPath $wimPath; Write-Host ((T "Immagine: {0}, indice {1}") -f $wimPath, [int]$Deploy.OS.ImageIndex)
+    # Start-OSDCloud senza parametri immagine usa il set 'Default': chiede edizione, attivazione e lingua e poi
+    # cerca il Feature Update su internet (offline si ferma). Con -OSImageIndex si passa al set 'CustomImage' e
+    # l'immagine gia' impostata in $Global:StartOSDCloudGUI (copiata in StartOSDCloud) viene usata senza domande.
+    if ('OSImageIndex' -in $Pk) { $Run.OSImageIndex = [int]$Deploy.OS.ImageIndex }
+    $Global:StartOSDCloudGUI = [ordered]@{ ImageFileItem = $ImageItem; ImageFileFullName = $ImageItem.FullName; ImageFileName = $ImageItem.Name; OSImageIndex = [int]$Deploy.OS.ImageIndex }
 } elseif ($Deploy.OS.Source -eq 'Url' -and 'ImageFileUrl' -in $Pk) {
     $Run.ImageFileUrl = [string]$Deploy.OS.ImageFileUrl
     $Run.OSImageIndex = [int]$Deploy.OS.ImageIndex

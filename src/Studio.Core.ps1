@@ -495,7 +495,7 @@ function Test-StudioProject($Project) {
     $ws = $Project.Workspace
     if (-not (Test-Path "$ws\Media\sources\boot.wim")) { Add-R 'Errore' 'Workspace' "Media\sources\boot.wim assente: crea il workspace e modifica WinPE." }
     if ($Project.OS.Source -eq 'CustomWim') {
-        if (-not $Project.OS.CustomWim -or -not (Test-Path (Join-Path $ws $Project.OS.CustomWim))) { Add-R 'Errore' 'Sistema operativo' "WIM personalizzato non trovato: $($Project.OS.CustomWim)" }
+        if (-not $Project.OS.CustomWim -or -not (Test-Path -LiteralPath (Join-Path $ws $Project.OS.CustomWim) -PathType Leaf)) { Add-R 'Errore' 'Sistema operativo' "WIM personalizzato non trovato: $($Project.OS.CustomWim)" }
     }
     $pcn = $Project.Rules.ComputerName.Pattern
     if (-not $pcn) { Add-R 'Avviso' 'Regole' "Nessuna regola per il nome computer: Windows ne generera' uno casuale." }
@@ -549,7 +549,7 @@ function Test-StudioProject($Project) {
         if ($t.DomainJoin -and $Project.DomainJoin.Mode -eq 'None') { Add-R 'Errore' 'Dominio' "$($t.Name): join al dominio richiesto ma modalita' 'Nessuno'." }
         if ($t.Type -eq 'Capture' -and $Project.WinPE.Startup.Mode -ne 'Studio') { Add-R 'Avviso' 'Sequenze di attivita' "$($t.Name): l'acquisizione funziona solo con l'avvio 'Wizard di DeployBench'." }
     }
-    foreach ($o in @($Project.OperatingSystems)) { if ($o -and -not (Test-Path (Join-Path $ws $o.File))) { Add-R 'Errore' 'Sistema operativo' "$($o.Name): file non trovato ($($o.File))." } }
+    foreach ($o in @($Project.OperatingSystems)) { if ($o -and -not (Test-Path -LiteralPath (Join-Path $ws $o.File) -PathType Leaf)) { Add-R 'Errore' 'Sistema operativo' "$($o.Name): file non trovato ($($o.File))." } }
     foreach ($s in @($Project.TaskSteps | Where-Object { $_ -and $_.Enabled -and $_.Type -eq 'Script' })) {
         if (-not (Test-Path (Join-Path $ws $s.Value))) { Add-R 'Avviso' 'Sequenze di attivita' "Passo '$($s.Name)': script non trovato ($($s.Value))." }
     }

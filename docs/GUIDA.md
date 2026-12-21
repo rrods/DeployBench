@@ -63,7 +63,7 @@ amministratore. **Strumenti > Crea collegamenti (desktop e menu Start)** mette D
 
 **Lingua:** menu **? > Lingua / Language** (Italiano o English). L'interfaccia di DeployBench cambia al riavvio.
 Anche il wizard in WinPE e la finestra delle app sulla chiavetta seguono la lingua di DeployBench: arriva sulla
-chiavetta con la successiva **Build completa** (o **Sincronizza configurazione nel workspace**).
+chiavetta con la successiva **Build completa** (o con **Salva**, che aggiorna subito `Media`).
 
 ![Pagina iniziale](images/01-welcome.jpg)
 
@@ -580,11 +580,11 @@ Risultati in `<workspace>\Logs\E2E\<data>`: `Riepilogo.csv`, trascrizione e uno 
 
 La finestra ricalca la console di MDT (Deployment Workbench): albero a sinistra con le pagine in gruppi (*Progetto*,
 *Immagine di avvio*, *Contenuto* con Sistemi operativi, Driver e Applicazioni, *Deploy* con Regole, Script, Sequenze di attività e Profili di selezione, *Integrazioni*, *Supporti*), riquadro **Azioni** a destra con le azioni della pagina (si attiva da **Visualizza > Riquadro azioni**), menu *Azione* e *Visualizza*, barra con
-Pagina precedente/successiva, Aggiorna (F5), Salva, Verifica, Build, Guida (la sincronizzazione è in **Strumenti**).
+Pagina precedente/successiva, Aggiorna (F5), Salva, Verifica, Build, Guida. **Salva** (Ctrl+S) aggiorna anche `Media`.
 
 | MDT | DeployBench |
 |---|---|
-| Import Operating System | *Sistemi operativi* > **Importa da ISO...** / **Importa WIM/ESD...** (anche **Windows Server**), poi **Leggi edizioni dai file**: una riga per indice (file + edizione). **Rimuovi** toglie la riga e chiede se spostare nel Cestino anche il file; se lo usa un'altra edizione in elenco, il file resta |
+| Import Operating System | *Sistemi operativi* > **Importa da ISO...** / **Importa WIM/ESD...** (anche **Windows Server**), poi **Leggi edizioni dai file**: una riga per indice (file + edizione). **Rimuovi** toglie la riga e chiede se spostare nel Cestino anche il file; se lo usa un'altra edizione in elenco, il file resta. Se è il Windows scelto per l'installazione, avvisa prima |
 | Task Sequences | *Sequenze di attività*: tipo Client/Server/Cattura, sistema operativo (importato o `project`), profili app/driver, dati utente, dominio; passi personalizzati nelle fasi PreInstall, PostInstall, FirstBoot, Desktop con condizione PowerShell (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) e "continua se errore". Con più sequenze attive il wizard chiede quale eseguire |
 | Selection Profiles | *Profili di selezione*: Id app e cartelle driver (jolly, `;`) |
 | Domain join (ZTIDomainJoin) | *Dominio e dati utente*: credenziali chieste sul PC (UnattendedJoin) oppure offline con `djoin /provision` (un file per nome PC in `Config\DomainJoin`) |
@@ -641,7 +641,7 @@ Quando aggiorni DeployBench, rifai la **Build completa** e riscrivi le chiavette
 | "... più nuova di questo Windows" (ADK) | Panoramica > **Installa prerequisiti** |
 | La chiavetta si ferma all'avvio con 0xc000000f | Sistema l'ADK come sopra, poi rifai la **Build completa** |
 | WinPE non trova la rete | Personalizzazione WinPE > Driver dal cloud `*`, oppure `Win32_PnPEntityError.txt` in OSDCloudLogs |
-| Il wizard non parte | modalità di avvio diversa da "Wizard di DeployBench", oppure configurazione non sincronizzata (**Strumenti > Sincronizza configurazione nel workspace**) |
+| Il wizard non parte | modalità di avvio diversa da "Wizard di DeployBench", oppure configurazione non aggiornata (premi **Salva**, poi ricrea l'ISO o la chiavetta) |
 | Driver del modello non applicati | la cartella deve iniziare con l'ID mostrato da IdentificaPC.exe o dal wizard (`Drivers\<Produttore>\<ID> - descrizione`); log `C:\OSDCloud\Logs\Dism-Drivers.log` |
 | Le app non si installano | Applicazioni > **Verifica file** ("File mancanti"), poi `C:\Windows\Logs\DeployBench\Apps.log` sul PC |
 | DeployBench si chiude o dà errore all'avvio | `%TEMP%\DeployBench-avvio.log` e `%TEMP%\DeployBench-errori.log` |

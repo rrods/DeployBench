@@ -516,7 +516,7 @@ function Sync-StudioWorkspace($P) {
     $osInfo = [ordered]@{}; foreach ($k in $P.OS.Keys) { $osInfo[$k] = $P.OS[$k] }
     if ($P.OS.Source -eq 'CustomWim' -and $P.OS.CustomWim) {
         $wimPath = Join-Path $ws $P.OS.CustomWim
-        if (Test-Path $wimPath) { try { $img = Get-WindowsImage -ImagePath $wimPath -Index ([int]$P.OS.ImageIndex) -ErrorAction Stop; $osInfo.ImageName = $img.ImageName; $osInfo.ImageVersion = [string]$img.Version } catch {} }
+        if (Test-Path -LiteralPath $wimPath -PathType Leaf) { try { $img = Get-WindowsImage -ImagePath $wimPath -Index ([int]$P.OS.ImageIndex) -ErrorAction Stop; $osInfo.ImageName = $img.ImageName; $osInfo.ImageVersion = [string]$img.Version } catch {} }
     }
     $deploy = [ordered]@{
         Studio = $script:StudioVersion; Project = $P.Name; Created = (Get-Date -Format s)
@@ -594,7 +594,7 @@ function Sync-StudioWorkspace($P) {
         }
         [IO.File]::WriteAllText("$oobeDir\OSDeploy.OOBEDeploy.json", ($o | ConvertTo-Json -Depth 4), $utf8)
         [void]$log.Add("Config\OOBEDeploy\OSDeploy.OOBEDeploy.json scritto")
-    }
+    } elseif (Test-Path -LiteralPath "$oobeDir\OSDeploy.OOBEDeploy.json") { Remove-Item -LiteralPath "$oobeDir\OSDeploy.OOBEDeploy.json" -Force; [void]$log.Add("Config\OOBEDeploy\OSDeploy.OOBEDeploy.json rimosso") }
     # AutopilotOOBE: Config\AutopilotOOBE\<Name>.json (OSDCloud lo copia in C:\ProgramData\OSDeploy\OSDeploy.AutopilotOOBE.json)
     $apoDir = Join-Path $cfg 'AutopilotOOBE'
     $apo = $P.Autopilot.OOBE
@@ -624,7 +624,7 @@ function Sync-StudioWorkspace($P) {
         foreach ($d in $sets) {
             if (Test-Path "$ws\$d") {
                 $null = robocopy "$ws\$d" "$mo\$d" *.* /mir /ndl /njh /njs /np /r:1 /w:1
-                if ($LASTEXITCODE -ge 8) { [void]$log.Add("ERRORE: Media\OSDCloud\$d non aggiornato (file in uso?): rifai la sincronizzazione") } else { [void]$log.Add("Media\OSDCloud\$d aggiornato") }
+                if ($LASTEXITCODE -ge 8) { [void]$log.Add("ERRORE: Media\OSDCloud\$d non aggiornato (file in uso?): salva di nuovo") } else { [void]$log.Add("Media\OSDCloud\$d aggiornato") }
             }
         }
         foreach ($d in $script:StudioMediaAllSets | Where-Object { $_ -notin $sets }) {

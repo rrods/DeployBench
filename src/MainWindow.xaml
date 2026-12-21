@@ -38,7 +38,6 @@
       <MenuItem Header="_Strumenti">
         <MenuItem x:Name="MnuValidate" Header="_Verifica progetto"/>
         <MenuItem x:Name="MnuScript" Header="Mostra _script PowerShell equivalente"/>
-        <MenuItem x:Name="MnuSync" Header="Sincronizza configurazione nel workspace"/>
         <Separator/>
         <MenuItem x:Name="MnuPcId" Header="Identifica questo PC (ID del modello per i driver)..."/>
         <MenuItem x:Name="MnuOpenWs" Header="Apri cartella del workspace"/>
@@ -69,7 +68,6 @@
         <Button x:Name="TbSave" ToolTip="Salva" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE74E;"/></Button>
         <Separator/>
         <Button x:Name="TbValidate" ToolTip="Verifica progetto" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE73E;"/></Button>
-        <Button x:Name="TbSync" Visibility="Collapsed" ToolTip="Sincronizza configurazione nel workspace" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE895;"/></Button>
         <Button x:Name="TbBuild" ToolTip="Build completa" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE768;"/></Button>
         <Separator/>
         <Button x:Name="TbHelp" ToolTip="Guida di DeployBench (F1)" MinWidth="0" Padding="2" Margin="0"><TextBlock Style="{StaticResource TbIcon}" Text="&#xE897;"/></Button>
@@ -986,7 +984,6 @@
                   </WrapPanel>
                   <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <Button x:Name="BuBuild" Content="Build completa" Style="{StaticResource PrimaryButton}"/>
-                    <Button x:Name="BuSync" Content="Sincronizza solo configurazione"/>
                     <Button x:Name="BuIsoOnly" Content="Crea solo ISO"/>
                     <Button x:Name="BuScript" Content="Mostra script"/>
                   </StackPanel>

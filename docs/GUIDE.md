@@ -63,7 +63,7 @@ administrator. **Tools > Create shortcuts (desktop and Start menu)** puts Deploy
 
 **Language:** menu **? > Language / Lingua** (Italiano or English). The DeployBench interface changes after a restart.
 The WinPE wizard and the apps window on the stick follow the DeployBench language too: it reaches the stick with the
-next **Full build** (or **Sync configuration to workspace**).
+next **Full build** (or with **Save**, which updates `Media` right away).
 
 ![Welcome page](images/01-welcome.jpg)
 
@@ -577,11 +577,11 @@ The window follows the MDT console (Deployment Workbench): the tree on the left 
 *Boot image*, *Content* with Operating Systems, Drivers and Applications, *Deploy* with Rules, Scripts, Task Sequences
 and Selection Profiles, *Integrations*, *Media*), the **Actions** pane on the right with the actions of the page (turn it on
 in **View > Action pane**), the *Action* and *View* menus, and a toolbar with
-Previous/next page, Refresh (F5), Save, Validate, Build, Help (sync is in **Tools**).
+Previous/next page, Refresh (F5), Save, Validate, Build, Help. **Save** (Ctrl+S) also updates `Media`.
 
 | MDT | DeployBench |
 |---|---|
-| Import Operating System | *Operating Systems* > **Import from ISO...** / **Import WIM/ESD...** (**Windows Server** too), then **Read editions from files**: one row per index (file + edition). **Remove** takes the row off the list and asks whether to move the file to the Recycle Bin too; if another edition in the list uses it, the file stays |
+| Import Operating System | *Operating Systems* > **Import from ISO...** / **Import WIM/ESD...** (**Windows Server** too), then **Read editions from files**: one row per index (file + edition). **Remove** takes the row off the list and asks whether to move the file to the Recycle Bin too; if another edition in the list uses it, the file stays. If it is the Windows chosen for the installation, it warns you first |
 | Task Sequences | *Task Sequences*: type Client/Server/Capture, operating system (imported or `project`), app/driver profiles, user data, domain; custom steps in the PreInstall, PostInstall, FirstBoot and Desktop phases with a PowerShell condition (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) and "continue on error". With more than one active sequence the wizard asks which to run |
 | Selection Profiles | *Selection Profiles*: app Ids and driver folders (wildcards, `;`) |
 | Domain join (ZTIDomainJoin) | *Domain and user data*: credentials asked on the PC (UnattendedJoin) or offline with `djoin /provision` (one file per PC name in `Config\DomainJoin`) |
@@ -639,7 +639,7 @@ When you update DeployBench, run **Full build** again and rewrite your sticks.
 | "... newer than this Windows" (ADK) | Overview > **Install prerequisites** |
 | The stick stops at boot with 0xc000000f | Fix the ADK as above, then **Full build** again |
 | No network on the stick | WinPE customization > Cloud drivers `*`, or `Win32_PnPEntityError.txt` in OSDCloudLogs |
-| The wizard does not start | Startup mode other than "DeployBench wizard", or configuration not synced (**Tools > Sync configuration to workspace**) |
+| The wizard does not start | Startup mode other than "DeployBench wizard", or configuration not updated (press **Save**, then create the ISO or the USB stick again) |
 | Model drivers not used | The folder must start with the model ID shown by IdentificaPC.exe or by the wizard (`Drivers\<Manufacturer>\<ID> - description`); log `C:\OSDCloud\Logs\Dism-Drivers.log` |
 | Apps not installed | Applications > **Check files** ("Missing files"), then `C:\Windows\Logs\DeployBench\Apps.log` on the PC |
 | DeployBench closes or errors at start | `%TEMP%\DeployBench-avvio.log` and `%TEMP%\DeployBench-errori.log` |
