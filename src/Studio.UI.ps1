@@ -2160,10 +2160,59 @@ $UI.OsImpScan.Add_Click({ Invoke-Safe {
     if (-not (Test-StudioAdmin)) { Show-Msg "Per leggere le edizioni serve eseguire DeployBench come amministratore." 'Warning' | Out-Null; return }
     Add-OSImages $files
 } })
-$UI.OsImpRemove.Add_Click({
-    $n = @($UI.OsGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] }).Count
-    if ($n -and (Confirm-Msg ((Tr "Togliere dall'elenco {0} sistemi operativi importati?`n`nI file WIM/ESD restano nel workspace (cartella OS).") -f $n))) { Remove-SelectedRows $UI.OsGrid; Update-TsColumns }
-})
+# File delle righe da togliere: Free = eliminabili, Used = ancora usati da un'altra edizione in elenco (un WIM ne contiene
+# piu' d'una) o dall'immagine personalizzata. Solo file dentro il workspace.
+function Get-OsRemovalFiles($Rows) {
+    $ws = [IO.Path]::GetFullPath($script:Project.Workspace.TrimEnd('\') + '\')
+    $full = { param($f) if ($f) { try { [IO.Path]::GetFullPath([IO.Path]::Combine($ws, [string]$f)) } catch {} } }
+    $keep = @($script:Tables.OperatingSystems.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $Rows -notcontains $_ } | ForEach-Object { & $full $_['File'] })
+    if ([string](($script:Bound | Where-Object { $_.Tag -eq 'c:OS.Source' }).SelectedItem.Tag) -eq 'CustomWim') {
+        $keep += & $full (($script:Bound | Where-Object { $_.Tag -eq 's:OS.CustomWim' }).Text)
+    }
+    $files = @($Rows | ForEach-Object { & $full $_['File'] } | Sort-Object -Unique | Where-Object { $_.StartsWith($ws, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+    @{ Free = @($files | Where-Object { $keep -notcontains $_ }); Used = @($files | Where-Object { $keep -contains $_ }) }
+}
+# Rimuovi: come per i driver, il file va tolto anche dal progetto, altrimenti la sincronizzazione lo copia ancora
+# nell'ISO (Media). Si chiede: Si' = riga + file nel Cestino, No = solo dall'elenco
+$UI.OsImpRemove.Add_Click({ Invoke-Safe {
+    $rows = @($UI.OsGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] } | ForEach-Object { $_.Row })
+    if (-not $rows.Count -or -not $script:Project) { return }
+    $files = Get-OsRemovalFiles $rows
+    $list = { param($l) ($l | ForEach-Object { '  ' + (Get-WsRelative $_) }) -join "`r`n" }
+    $msg = (Tr "Togliere dall'elenco {0} sistemi operativi importati?") -f $rows.Count
+    if ($files.Used.Count) { $msg += "`r`n`r`n" + ((Tr "Questi file restano nel progetto: li usa un'altra edizione in elenco o l'immagine personalizzata.`r`n{0}") -f (& $list $files.Used)) }
+    $del = $false
+    if ($files.Free.Count) {
+        $size = (Get-Item -LiteralPath $files.Free | Measure-Object Length -Sum).Sum
+        $msg += "`r`n`r`n" + ((Tr "Spostare nel Cestino anche i file dal progetto ({0})?`r`n{1}`r`n`r`nSi' = spariscono dal progetto, e dall'ISO alla prossima sincronizzazione o build.`r`nNo = restano nella cartella OS: finiscono ancora nell'ISO se i contenuti sono inclusi.") -f (Format-Size ([double]$size)), (& $list $files.Free))
+        $r = [string](Show-Msg $msg 'Question' 'YesNoCancel')
+        if ($r -eq 'Cancel') { return }
+        $del = ($r -eq 'Yes')
+    } elseif (-not (Confirm-Msg $msg)) { return }
+    if ($del) {
+        Add-Type -AssemblyName Microsoft.VisualBasic
+        $osRoot = Join-Path $script:Project.Workspace.TrimEnd('\') 'OS'
+        $cw = $script:Bound | Where-Object { $_.Tag -eq 's:OS.CustomWim' }
+        foreach ($f in $files.Free) {
+            $rel = Get-WsRelative $f
+            # AllDialogs: se il file non entra nel Cestino (troppo grande, disco di rete) Windows chiede prima di eliminarlo per sempre
+            try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f, 'AllDialogs', 'SendToRecycleBin'); Write-Activity ((Tr 'File di Windows nel Cestino: {0}') -f $f) }
+            catch {
+                # File ancora li' (in uso o eliminazione annullata): la sua riga resta in elenco
+                if ($_.Exception.GetBaseException() -isnot [OperationCanceledException]) { Show-Msg ((Tr 'Impossibile spostare nel Cestino {0}: {1}') -f $f, $_.Exception.Message) 'Warning' | Out-Null }
+                $rows = @($rows | Where-Object { [string]$_['File'] -ne $rel })
+                continue
+            }
+            if ([string]$cw.Text -eq $rel) { $cw.Text = '' }
+            # Sottocartella di OS rimasta vuota: via anche quella
+            $dir = Split-Path $f
+            if ($dir -ne $osRoot -and (Get-WsRelative $dir) -like 'OS\*' -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    foreach ($row in $rows) { $row.Delete() }
+    $script:Tables.OperatingSystems.AcceptChanges()
+    Update-TsColumns; Update-OSFiles
+} })
 
 # ---------------------------------------------------------------- Sequenze di attivita' e profili
 $UI.TsTypeCol.ItemsSource = @('Client', 'Server', 'Capture')

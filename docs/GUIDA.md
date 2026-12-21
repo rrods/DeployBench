@@ -584,7 +584,7 @@ Pagina precedente/successiva, Aggiorna (F5), Salva, Verifica, Build, Guida (la s
 
 | MDT | DeployBench |
 |---|---|
-| Import Operating System | *Sistemi operativi* > **Importa da ISO...** / **Importa WIM/ESD...** (anche **Windows Server**), poi **Leggi edizioni dai file**: una riga per indice (file + edizione) |
+| Import Operating System | *Sistemi operativi* > **Importa da ISO...** / **Importa WIM/ESD...** (anche **Windows Server**), poi **Leggi edizioni dai file**: una riga per indice (file + edizione). **Rimuovi** toglie la riga e chiede se spostare nel Cestino anche il file; se lo usa un'altra edizione in elenco, il file resta |
 | Task Sequences | *Sequenze di attività*: tipo Client/Server/Cattura, sistema operativo (importato o `project`), profili app/driver, dati utente, dominio; passi personalizzati nelle fasi PreInstall, PostInstall, FirstBoot, Desktop con condizione PowerShell (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) e "continua se errore". Con più sequenze attive il wizard chiede quale eseguire |
 | Selection Profiles | *Profili di selezione*: Id app e cartelle driver (jolly, `;`) |
 | Domain join (ZTIDomainJoin) | *Dominio e dati utente*: credenziali chieste sul PC (UnattendedJoin) oppure offline con `djoin /provision` (un file per nome PC in `Config\DomainJoin`) |

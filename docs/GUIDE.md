@@ -581,7 +581,7 @@ Previous/next page, Refresh (F5), Save, Validate, Build, Help (sync is in **Tool
 
 | MDT | DeployBench |
 |---|---|
-| Import Operating System | *Operating Systems* > **Import from ISO...** / **Import WIM/ESD...** (**Windows Server** too), then **Read editions from files**: one row per index (file + edition) |
+| Import Operating System | *Operating Systems* > **Import from ISO...** / **Import WIM/ESD...** (**Windows Server** too), then **Read editions from files**: one row per index (file + edition). **Remove** takes the row off the list and asks whether to move the file to the Recycle Bin too; if another edition in the list uses it, the file stays |
 | Task Sequences | *Task Sequences*: type Client/Server/Capture, operating system (imported or `project`), app/driver profiles, user data, domain; custom steps in the PreInstall, PostInstall, FirstBoot and Desktop phases with a PowerShell condition (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) and "continue on error". With more than one active sequence the wizard asks which to run |
 | Selection Profiles | *Selection Profiles*: app Ids and driver folders (wildcards, `;`) |
 | Domain join (ZTIDomainJoin) | *Domain and user data*: credentials asked on the PC (UnattendedJoin) or offline with `djoin /provision` (one file per PC name in `Config\DomainJoin`) |
