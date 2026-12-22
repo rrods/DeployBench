@@ -659,7 +659,7 @@ function Update-DriverInf {
     $ws = $script:Project.Workspace
     foreach ($r in $script:Tables.Custom.Rows) {
         $p = Join-Path $ws "Drivers\$($r.Vendor)\$($r.Model)"
-        $r.Inf = [string]@(Get-ChildItem $p -Recurse -Filter *.inf -ErrorAction SilentlyContinue).Count
+        $r.Inf = [string]@(Get-ChildItem -LiteralPath $p -Recurse -File -Filter *.inf -ErrorAction SilentlyContinue).Count
     }
 }
 

@@ -582,7 +582,7 @@ try {
             foreach ($a in $sel) { if ($a.Type -eq 'office' -and -not (Test-Path (Join-Path $OsdRoot ("Apps\" + $a.Folder + "\configuration.xml")))) { $lines += New-Check 'WARN' ((T "{0}: configuration.xml mancante") -f $a.Name) } }
             $opt = $Options[[math]::Max(0, $Combo.SelectedIndex)]
             if ($opt.Folder) {
-                $inf = @(Get-ChildItem (Join-Path $DrvRoot $opt.Folder) -Recurse -Filter *.inf -ErrorAction SilentlyContinue).Count
+                $inf = @(Get-ChildItem -LiteralPath (Join-Path $DrvRoot $opt.Folder) -Recurse -File -Filter *.inf -ErrorAction SilentlyContinue).Count
                 if ($inf -gt 0) { $lines += New-Check 'OK' ((T "Driver: {0} file .inf ({1})") -f $inf, $opt.Name) } else { $lines += New-Check 'WARN' (T "Driver: nessun file .inf nella cartella") }
             } elseif ($Options.Count -gt 1) { $lines += New-Check 'WARN' (T "Driver: nessun pacchetto per modello selezionato") }
             if ($UseBlob) {
