@@ -1189,6 +1189,19 @@ $UI.DrvImport.Add_Click({
     Add-TableRow 'Custom' @{ Vendor = $v; Model = $m; Inf = ''; Source = $src }
     Start-Action 'Custom' "Importa driver $v $m" @{ Body = "    robocopy $(ConvertTo-PSLiteral $src) $(ConvertTo-PSLiteral $dest) *.* /e /ndl /njh /np /r:1 /w:1 | Out-Host; if (`$LASTEXITCODE -ge 8) { throw 'Copia dei driver non riuscita' }" } -NoOSD -NoSync
 })
+# Finestra con le caselle di IdentificaPC.exe (/pick): numeri dei pacchetti oemN.inf scelti. '' = annullato, $null = exe non disponibile
+function Select-StudioLocalDrivers {
+    $exe = Get-StudioPcIdExe
+    if (-not $exe) { return $null }
+    $out = Join-Path $env:TEMP ('DeployBench-pick-' + [guid]::NewGuid().ToString('N') + '.txt')
+    try {
+        $p = Start-Process $exe -ArgumentList ('/pick "' + $out + '"' + $(if ($script:Lang -eq 'it') { ' /it' } else { '' })) -PassThru
+        $Win.IsEnabled = $false
+        # La finestra di DeployBench resta viva (si ridisegna) mentre si sceglie
+        while (-not $p.HasExited) { $Win.Dispatcher.Invoke([Action] { }, [System.Windows.Threading.DispatcherPriority]::Background); Start-Sleep -Milliseconds 80 }
+        if (Test-Path -LiteralPath $out) { ([IO.File]::ReadAllText($out)).Trim() } else { '' }
+    } finally { $Win.IsEnabled = $true; [void]$Win.Activate(); Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue }
+}
 $UI.DrvExport.Add_Click({
     if (-not $script:LocalDevice) { $script:LocalDevice = Get-StudioDevice }
     $d = $script:LocalDevice
@@ -1200,8 +1213,21 @@ $UI.DrvExport.Add_Click({
     if (-not $label) { return }
     $m = (@($d.HardwareId, $label.Trim()) | Where-Object { $_ }) -join ' - '
     $dest = Join-Path $script:Project.Workspace "Drivers\$v\$m"
+    $pick = Select-StudioLocalDrivers
+    if ($pick -is [string] -and -not $pick) { return }
+    $nums = [int[]]@(([string]$pick) -split ',' | Where-Object { $_ })
+    # Cartella gia' piena: senza svuotarla resterebbero anche i driver a cui si e' tolta la spunta
+    if (Get-ChildItem -LiteralPath $dest -Force -ErrorAction SilentlyContinue | Select-Object -First 1) {
+        $r = [string](Show-Msg ((Tr "La cartella {0} contiene gia' dei driver.`r`n`r`nSi' = sostituiscili (i vecchi vanno nel Cestino).`r`nNo = aggiungi quelli scelti ai vecchi.") -f "Drivers\$v\$m") 'Question' 'YesNoCancel')
+        if ($r -eq 'Cancel') { return }
+        if ($r -eq 'Yes') {
+            Add-Type -AssemblyName Microsoft.VisualBasic
+            try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($dest, 'OnlyErrorDialogs', 'SendToRecycleBin') }
+            catch { Show-Msg ((Tr 'Impossibile spostare nel Cestino {0}: {1}') -f $dest, $_.Exception.Message) 'Warning' | Out-Null; return }
+        }
+    }
     Add-TableRow 'Custom' @{ Vendor = $v; Model = $m; Inf = ''; Source = 'Export-WindowsDriver (questo PC)' }
-    Start-Action 'Custom' "Esporta driver di questo PC" @{ Body = (Get-StudioDriverExportBody $dest ($v -eq 'Microsoft')) } -NoOSD -NoSync
+    Start-Action 'Custom' "Esporta driver di questo PC" @{ Body = (Get-StudioDriverExportBody $dest ($v -eq 'Microsoft') $nums) } -NoOSD -NoSync
 })
 # Rimuovi: la cartella dei driver va tolta anche dal progetto, altrimenti Salva e la build la copiano ancora
 # nell'ISO (Media) e il wizard continua a usarla. Si chiede: Si' = riga + cartella nel Cestino, No = solo dall'elenco

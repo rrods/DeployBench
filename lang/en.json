@@ -1,5 +1,6 @@
 {
     "strings":  {
+                     "La cartella {0} contiene gia\u0027 dei driver.\n\nSi\u0027 = sostituiscili (i vecchi vanno nel Cestino).\nNo = aggiungi quelli scelti ai vecchi.":  "The folder {0} already contains drivers.\n\nYes = replace them (the old ones go to the Recycle Bin).\nNo = add the chosen ones to the old ones.",
                     "Nessun Windows scelto per l\u0027installazione.":  "No Windows chosen for the installation.",
                     "Il Windows da installare non esiste piu\u0027 in questo percorso: {0}":  "The Windows to install no longer exists at this path: {0}",
                     "Sequenza \u0027{0}\u0027: il sistema operativo {1} non e\u0027 piu\u0027 nell\u0027elenco.":  "Sequence \u0027{0}\u0027: operating system {1} is no longer in the list.",

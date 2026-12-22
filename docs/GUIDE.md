@@ -220,7 +220,7 @@ These are the pages people change most, in the order of the new-project wizard.
 1. **Load catalog**: official driver packs from Dell, HP, Lenovo and Microsoft. Pick one and download it.
 2. **Drivers per model**: one folder for each PC model. See [section 11](#11-drivers-for-each-pc-model).
 3. **Export this PC's drivers**: on a PC that already works, export its drivers in one click.
-   Microsoft drivers are left out: Windows puts them back by itself. On Surface PCs they are kept, because there they drive the hardware.
+   It lets you [choose which ones](#choose-the-drivers-to-save) first.
 4. **Remove** takes the model off the list and asks whether to move its project folder to the Recycle Bin too: if it stays, it still
    goes into the ISO and the wizard can use it.
 
@@ -555,7 +555,7 @@ folder name to use for its drivers. Find it:
    shows the folder to create in your project for that model's drivers.
 2. **Copy ID** and **Copy folder name** copy the text, so you do not have to type it. **Save .txt** saves all the
    details in a text file next to the exe (on the stick), named after the serial number.
-3. **Save drivers...** extracts the drivers installed on that PC, without the Microsoft ones (except on Surface PCs). It asks
+3. **Save drivers...** lets you [choose the drivers](#choose-the-drivers-to-save) installed on that PC. Then it asks
    where to save them, for example on the stick, and makes one `.zip` file that contains
    `Drivers\<brand>\<ID> - <model> W10` (or `W11`, after the Windows of that PC).
    It asks for administrator rights and does not work in WinPE, where the PC's drivers are not installed.
@@ -574,6 +574,20 @@ It also shows the **serial number** and **UUID**, useful for inventory.
 From then on, the wizard picks these drivers by itself on every PC of that model.
 
 For scripts: `IdentificaPC.exe /text > pc.txt` writes the same details as text. The tool is in English; `/it` shows it in Italian.
+
+### Choose the drivers to save
+
+**Save drivers...** (IdentificaPC.exe) and **Export this PC's drivers** (DeployBench) open the same list:
+
+![Choose drivers](images/15b-choose-drivers.jpg)
+
+1. Tick the drivers you want. At first the **non-Microsoft** ones are ticked: Windows puts the others back by itself. On
+   Surface PCs all are ticked, because there the Microsoft drivers run the hardware. Click a column to sort.
+2. **All**, **None** and **Non-Microsoft only** change the ticks in one go. Next to them you see how many drivers you
+   chose and their size.
+
+Drivers included in Windows are not listed: every Windows already has them. If a name ends with `(+2)`, that driver also
+serves two more devices.
 
 ### Other ways to get the ID
 

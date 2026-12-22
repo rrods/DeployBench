@@ -220,7 +220,7 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
 1. **Carica catalogo**: i driver pack ufficiali di Dell, HP, Lenovo e Microsoft. Scegline uno e scaricalo.
 2. **Driver per modello**: una cartella per ogni modello di PC. Vedi la [sezione 11](#11-driver-per-ogni-modello-di-pc).
 3. **Esporta i driver di questo PC**: su un PC che funziona già, esporta i suoi driver con un clic.
-   I driver Microsoft restano fuori: Windows li rimette da solo. Sui Surface restano, perché lì sono i driver dell'hardware.
+   Prima ti fa [scegliere quali](#scegliere-i-driver-da-salvare).
 4. **Rimuovi** toglie il modello dall'elenco e chiede se spostare nel Cestino anche la sua cartella del progetto: se resta, finisce ancora
    nell'ISO e il wizard può usarla.
 
@@ -561,7 +561,7 @@ esatto della cartella da usare per i suoi driver. Lo trovi:
    sotto mostra la cartella da creare nel progetto per i driver di quel modello.
 2. **Copia ID** e **Copia nome cartella** copiano il testo, così non devi scriverlo. **Salva .txt** salva tutti i
    dettagli in un file di testo accanto all'exe (sulla chiavetta), con il numero di serie come nome.
-3. **Salva i driver...** estrae i driver installati su quel PC, esclusi quelli Microsoft (tranne sui Surface). Ti chiede
+3. **Salva i driver...** ti fa [scegliere i driver](#scegliere-i-driver-da-salvare) installati su quel PC. Poi ti chiede
    dove salvarli, per esempio sulla chiavetta, e crea un file `.zip` con dentro
    `Drivers\<produttore>\<ID> - <modello> W10` (o `W11`, secondo il Windows del PC).
    Chiede i privilegi di amministratore e non funziona in WinPE, dove i driver del PC non sono installati.
@@ -580,6 +580,20 @@ Mostra anche **numero di serie** e **UUID**, utili per l'inventario.
 Da quel momento il wizard sceglie da solo questi driver su ogni PC di quel modello.
 
 Per gli script: `IdentificaPC.exe /text > pc.txt` scrive gli stessi dettagli come testo. Il programma è in inglese; con `/it` è in italiano.
+
+### Scegliere i driver da salvare
+
+**Salva i driver...** (IdentificaPC.exe) ed **Esporta i driver di questo PC** (DeployBench) aprono lo stesso elenco:
+
+![Scegli i driver](images/15b-choose-drivers.jpg)
+
+1. Spunta i driver che vuoi. All'inizio sono spuntati quelli **non Microsoft**: gli altri li rimette Windows da solo. Sui
+   Surface sono spuntati tutti, perché lì i driver Microsoft fanno funzionare l'hardware. Clic su una colonna per ordinare.
+2. **Tutti**, **Nessuno** e **Solo non Microsoft** cambiano le spunte in un colpo. Accanto vedi quanti driver hai scelto e
+   quanto pesano.
+
+I driver inclusi in Windows non sono nell'elenco: ogni Windows li ha già. Se un nome finisce con `(+2)`, quel driver serve
+anche altri due dispositivi.
 
 ### Altri modi per avere l'ID
 

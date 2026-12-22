@@ -892,7 +892,24 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
 # Dump dei driver di questo PC. Export-WindowsDriver salta gia' quelli inclusi in Windows, ma non i driver Microsoft
 # arrivati da Windows Update (Voice Clarity, stampanti PDF/XPS, Xbox): si tolgono, li rimette Windows da solo.
 # Sui Surface (-KeepMicrosoft) i driver dell'hardware sono firmati Microsoft: li' restano tutti.
-function Get-StudioDriverExportBody([string]$Dest, [bool]$KeepMicrosoft) {
+# Con -Numbers (scelta fatta nella finestra di IdentificaPC.exe /pick) si esportano solo quei pacchetti oemN.inf.
+function Get-StudioDriverExportBody([string]$Dest, [bool]$KeepMicrosoft, [int[]]$Numbers) {
+    if ($Numbers) {
+        return @(
+            "    `$dest = $(ConvertTo-PSLiteral $Dest); `$nums = @($($Numbers -join ',')); `$bad = @(); `$i = 0"
+            '    foreach ($n in $nums) {'
+            '        # exported to oemN.inf, then renamed <original name>.inf_oemN (a previous copy with the same name is replaced)'
+            '        $i++; $inf = "oem$n.inf"; $dir = Join-Path $dest $inf; [void][IO.Directory]::CreateDirectory($dir)'
+            '        & pnputil.exe /export-driver $inf $dir | Out-Null'
+            '        if ($LASTEXITCODE -ne 0) { $bad += $inf; Write-Warning "Driver not exported: $inf (pnputil $LASTEXITCODE)"; Remove-Item -LiteralPath $dir -Recurse -Force; continue }'
+            '        $o = @(Get-ChildItem -LiteralPath $dir -Filter *.inf)[0]; $name = if ($o) { "$($o.Name)_oem$n" } else { $inf }'
+            '        if ($name -ne $inf) { $new = Join-Path $dest $name; if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }; Rename-Item -LiteralPath $dir -NewName $name }'
+            '        Write-Host "[$i/$($nums.Count)] $name"'
+            '    }'
+            '    if ($bad.Count -eq $nums.Count) { throw "No driver was exported" }'
+            '    Write-Host "Drivers exported: $($nums.Count - $bad.Count) of $($nums.Count)."'
+        ) -join "`r`n"
+    }
     $b = @(
         "    `$dest = $(ConvertTo-PSLiteral $Dest)"
         '    New-Item -ItemType Directory -Force -Path $dest | Out-Null'
