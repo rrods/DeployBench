@@ -20,6 +20,13 @@ $R = $Deploy.Rules
 try { Start-Transcript -Path "$Work\Start-Deploy.log" -Force | Out-Null } catch {}
 Write-Host ((T "DeployBench - {0} (chiavetta {1})") -f $Deploy.Project, $Root) -ForegroundColor Cyan
 
+# QuickEdit spento: un clic nella finestra "seleziona" e ferma tutto lo script (anche il riavvio finale) finche' non si preme un tasto
+try {
+    $qe = Add-Type -Name ConsoleMode -Namespace DeployBench -PassThru -ErrorAction Stop -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n); [DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr h, out uint m); [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m);'
+    $qh = $qe::GetStdHandle(-10); $qm = [uint32]0
+    if ($qe::GetConsoleMode($qh, [ref]$qm)) { [void]$qe::SetConsoleMode($qh, [uint32](($qm -band (-bnot 0x40)) -bor 0x80)) }
+} catch {}
+
 # 1. Wizard
 try { & "$Here\Wizard.ps1" -Root $Root -OutFile "$Work\Selection.json" }
 catch { Read-Host ((T "Installazione annullata ({0}). Premi Invio") -f $_.Exception.Message); return }
@@ -366,15 +373,24 @@ if ($Missing.Count -gt 0) {
 }
 
 function Wait-Countdown([int]$Seconds, [string]$What) {
+    # Tasti premuti durante l'installazione: non devono annullare il riavvio
+    try { $Host.UI.RawUI.FlushInputBuffer() } catch {}
     for ($i = $Seconds; $i -gt 0; $i--) {
         Write-Host ((T "{0} tra {1} s (premi un tasto per annullare)...") -f $What, $i)
-        try { if ($Host.UI.RawUI.KeyAvailable) { $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown"); return $false } } catch {}
+        # [Console] e non RawUI: RawUI.KeyAvailable e' vero anche per il solo rilascio di un tasto, e ReadKey restava ad aspettare per sempre
+        try { if ([Console]::KeyAvailable) { [void][Console]::ReadKey($true); return $false } } catch {}
         Start-Sleep -Seconds 1
     }
     return $true
 }
+# wpeutil torna subito: se dopo 30 secondi WinPE e' ancora acceso si prova con il comando di PowerShell
+function Stop-WinPE([switch]$Reboot) {
+    if ($Reboot) { wpeutil reboot } else { wpeutil shutdown }
+    Start-Sleep -Seconds 30
+    if ($Reboot) { Restart-Computer -Force } else { Stop-Computer -Force }
+}
 switch ([string]$Sel.AfterInstall) {
-    'shutdown' { Write-Host ("`n" + (T "Installazione completata.")) -ForegroundColor Green; if (Wait-Countdown 15 (T "Spegnimento")) { wpeutil shutdown } }
+    'shutdown' { Write-Host ("`n" + (T "Installazione completata.")) -ForegroundColor Green; if (Wait-Countdown 15 (T "Spegnimento")) { Stop-WinPE } }
     'none'     { Write-Host ("`n" + (T "Installazione completata. Riavvia quando vuoi con: wpeutil reboot")) -ForegroundColor Green }
-    default    { Write-Host ("`n" + (T "Installazione completata. Lascia la chiavetta inserita fino alla fine della finestra al desktop.")) -ForegroundColor Green; if (Wait-Countdown 15 (T "Riavvio")) { wpeutil reboot } else { Write-Host (T "Riavvio annullato: wpeutil reboot") } }
+    default    { Write-Host ("`n" + (T "Installazione completata. Lascia la chiavetta inserita fino alla fine della finestra al desktop.")) -ForegroundColor Green; if (Wait-Countdown 15 (T "Riavvio")) { Stop-WinPE -Reboot } else { Write-Host (T "Riavvio annullato: wpeutil reboot") } }
 }

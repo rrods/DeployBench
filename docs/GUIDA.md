@@ -362,6 +362,12 @@ Gli script del desktop mostrano la finestra di PowerShell. Se nella finestra **C
 **Mostra la finestra di PowerShell mentre lo script gira**, girano senza console: finestre e messaggi funzionano, ma
 comandi come `[Console]::WindowWidth` o `$Host.UI.RawUI` danno errore, e l'output finisce in `C:\OSDCloud\Logs\Apps.log`.
 
+#### Script che restano attivi durante l'installazione
+
+Di solito si aspetta che uno script del desktop finisca prima di passare alla prossima app (al massimo 60 minuti). Uno
+script che resta aperto, per esempio per tenere sveglio il PC, bloccherebbe quindi tutto. In **Condizione** scegli
+**Prima di tutte le app** e spunta **Non aspettare che lo script finisca**: le app partono subito e lo script viene chiuso quando hanno finito.
+
 #### File allegati
 
 Uno script di SetupComplete o del desktop a volte ha bisogno di un file (uno zip da estrarre, un certificato, una

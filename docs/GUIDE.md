@@ -355,6 +355,12 @@ Desktop scripts show the PowerShell window. If you untick **Show the PowerShell 
 the **Condition** window they run without a console: windows and message boxes work, but calls such as
 `[Console]::WindowWidth` or `$Host.UI.RawUI` fail, and the output goes to `C:\OSDCloud\Logs\Apps.log`.
 
+#### Scripts that stay running during the installation
+
+Normally a desktop script must finish before the next app starts (60 minutes at most). A script that stays open, for
+example to keep the PC awake, would therefore block everything. In **Condition** choose **Before all apps** and tick
+**Do not wait for the script to finish**: the apps start right away and the script is closed when they are done.
+
 #### Attached files
 
 A SetupComplete or desktop script sometimes needs a file (a zip to extract, a certificate, a config). The

@@ -117,7 +117,9 @@ function Invoke-SbScript($s) {
                 $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.WorkingDirectory = 'C:\DB\Script'
                 $p = [System.Diagnostics.Process]::Start($psi)
             }
-            if (-not $p.WaitForExit($min * 60000)) { $res.TimedOut = $true; & taskkill.exe /PID $p.Id /T /F | Out-Null } else { $res.ExitCode = $p.ExitCode }
+            # "Non aspettare che lo script finisca": dopo 5 secondi si prosegue con le app, si chiude alla fine
+            if ($s.NoWait -and -not $p.WaitForExit(5000)) { $script:SbBg = $p; $res.ExitCode = 0; Write-Host (L "Lo script resta attivo durante le app." "The script stays running during the apps.") }
+            elseif (-not $p.WaitForExit($min * 60000)) { $res.TimedOut = $true; & taskkill.exe /PID $p.Id /T /F | Out-Null } else { $res.ExitCode = $p.ExitCode }
             $env:DEPLOYBENCH_FILES = $null
         }
         if (Test-Path $log) { Copy-Item $log "$Out\script-output.txt" -Force -ErrorAction SilentlyContinue }
@@ -143,6 +145,7 @@ foreach ($a in $Apps) {
     if ($Sc -and -not $sres -and $order -eq "after:$($a.Id)") { $sres = Invoke-SbScript $Sc }
 }
 if ($Sc -and -not $sres) { $sres = Invoke-SbScript $Sc }
+if ($script:SbBg -and -not $script:SbBg.HasExited) { & taskkill.exe /PID $script:SbBg.Id /T /F | Out-Null }
 @{ Apps = @($results); Script = $sres } | ConvertTo-Json -Depth 4 | Set-Content "$Out\result.json" -Encoding UTF8
 Stop-Transcript | Out-Null
 

@@ -272,6 +272,7 @@ function New-StudioProjectDefault {
         ScriptConditions = [ordered]@{}      # condizioni degli script della pagina Script: "Fase/nome file" = espressione
         ScriptDisabled = [ordered]@{}        # script spenti (restano nell'elenco): "Fase/nome file" = 1
         ScriptNoConsole = [ordered]@{}       # script del desktop senza finestra di PowerShell: "Desktop/nome file" = 1 (predefinito: finestra visibile)
+        ScriptNoWait = [ordered]@{}          # script del desktop che resta attivo mentre si installano le app: "Desktop/nome file" = 1 (predefinito: si aspetta che finisca)
         ScriptSeq = [ordered]@{}             # ordine degli script (SetupComplete e Desktop): "Fase/nome file" = numero (vuoto = in fondo, per nome)
         ScriptOrder = [ordered]@{}           # momento degli script del desktop: "Desktop/nome file" = before:all | before:<Id app> | after:<Id app>
         # Profili di selezione: quali app e cartelle driver vede una sequenza (elenchi separati da ; con * e ?)

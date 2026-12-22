@@ -335,6 +335,26 @@ function Wait-Proc($P, [int]$TimeoutMin) {
     return $false
 }
 
+# Script del desktop che restano attivi mentre si installano le app (Condizione: "Non aspettare che finisca"):
+# si chiudono quando app, script e passi sono finiti. Usciti prima con un errore = non riusciti.
+$script:BgScripts = @()
+function Stop-BgScripts {
+    foreach ($b in $script:BgScripts) {
+        try {
+            if ($b.Proc.HasExited) {
+                Write-Host "Script $($b.Name): gia' terminato, uscita: $($b.Proc.ExitCode)"
+                if ($b.Proc.ExitCode -ne 0) { $script:Failed += (T "Script {0} (codice {1})") -f $b.Name, $b.Proc.ExitCode }
+            } else {
+                & "$env:SystemRoot\System32\taskkill.exe" /PID $b.Proc.Id /T /F 2>$null | Out-Null
+                [void]$b.Proc.WaitForExit(5000)
+                Write-Host "Script $($b.Name): chiuso a fine installazione"
+            }
+            if (Test-Path $b.Out) { $txt = (Get-Content $b.Out -Raw -Encoding Oem -ErrorAction SilentlyContinue); if ($txt -and $txt.Trim()) { Write-Host (($txt.Trim() -split "`r?`n" | Select-Object -Last 40 | ForEach-Object { "  | $_" }) -join "`r`n") }; Remove-Item $b.Out -Force -ErrorAction SilentlyContinue }
+        } catch { Write-Host "Script $($b.Name): $_" }
+    }
+    $script:BgScripts = @()
+}
+
 # Stato salvato durante il giro: se si interrompe (riavvio, spegnimento, limite dell'attivita') al prossimo
 # accesso compare la richiesta di riprovare e quello gia' fatto non si rifa'. A fine giro viene sostituito o tolto.
 function Save-Progress {
@@ -580,6 +600,21 @@ try {
                 $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.WorkingDirectory = $s.DirectoryName
                 $p = [System.Diagnostics.Process]::Start($psi)
                 }
+                # Non aspettare che finisca: resta attivo durante le app (es. tiene sveglio il PC). Se esce entro 3 secondi
+                # e' uno script normale o un errore: si prosegue sotto. Non va fra i "gia' fatti": a un nuovo tentativo riparte.
+                $noWait = $false; if ($DjC -and $DjC.ScriptNoWait) { $pw = $DjC.ScriptNoWait.PSObject.Properties["Desktop/$($s.Name)"]; $noWait = [bool]($pw -and [string]$pw.Value) }
+                if ($noWait) {
+                    $null = $p.Handle
+                    $sw = [Diagnostics.Stopwatch]::StartNew()
+                    while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 3) { Pump; Start-Sleep -Milliseconds 40 }
+                    if (-not $p.HasExited) {
+                        Write-Host "  resta attivo durante l'installazione"
+                        $script:BgScripts += [pscustomobject]@{ Name = $s.Name; Proc = $p; Out = $out }
+                        $env:DEPLOYBENCH_FILES = $null
+                        Add-Overall 1
+                        continue
+                    }
+                }
                 $late = Wait-Proc $p 60
                 $env:DEPLOYBENCH_FILES = $null
                 # Output dello script nel log (anche se interrotto). Redirezione di cmd = codifica della console (OEM)
@@ -737,6 +772,8 @@ try {
         }
     }
 
+    Stop-BgScripts
+
     if (Test-Desk 'RemoveDefaultUser0') { try {
         $SA = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList"
         New-Item $SA -Force | Out-Null
@@ -761,6 +798,8 @@ catch {
     Write-Host "ERRORE imprevisto: $($_.Exception.Message)"
     $Failed += (T "Errore imprevisto: {0}") -f $_.Exception.Message
 }
+
+Stop-BgScripts   # anche dopo un errore imprevisto o se la finestra e' stata chiusa
 
 # Qualcosa e' fallito: al prossimo accesso si chiede se riprovare (solo quello che manca) o rinunciare
 if ($Failed.Count -gt 0 -and -not $Demo -and -not $script:Abandoned) {

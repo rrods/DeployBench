@@ -1489,7 +1489,7 @@ function Start-StudioSandbox($Rows, $Script) {
         [void]$maps.Add(@("$out\script", 'C:\DB\Script', 'false'))
         if ($Script.FilesDir -and (Test-Path -LiteralPath $Script.FilesDir)) { [void]$maps.Add(@($Script.FilesDir, 'C:\DB\Files', 'true')) }
         $job.Script = [ordered]@{ Name = $Script.Name; File = $Script.Name; Phase = $Script.Phase
-                                  Condition = [string]$Script.Condition; Order = [string]$Script.Order; Console = [bool]$Script.Console }
+                                  Condition = [string]$Script.Condition; Order = [string]$Script.Order; Console = [bool]$Script.Console; NoWait = [bool]$Script.NoWait }
     }
     [IO.File]::WriteAllText("$out\job.json", ($job | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
     Copy-Item (Join-Path $script:StudioRoot 'payload\Studio\Studio.Common.ps1') $out
@@ -1584,7 +1584,7 @@ function Update-ScriptGrid([string]$Ph) {
             $pos++
             $k = Get-ScriptKey $Ph $p; $full = Resolve-StudioPath $script:Project $p; $leaf = Split-Path $p -Leaf
             $miss = -not (Test-Path -LiteralPath $full) -and -not (Test-Path -LiteralPath (Join-Path (Get-ScriptDir $Ph) "$leaf.off"))
-            $when = Get-StudioConditionText (Get-ScriptCondition $k); $o = Get-ScriptCondition $k 'ScriptOrder'; if ($o) { $when += ', ' + (Get-StudioOrderText $o) }; if ($Ph -eq 'Desktop' -and (Get-ScriptCondition $k 'ScriptNoConsole')) { $when += ', ' + (Tr 'senza finestra di PowerShell') }
+            $when = Get-StudioConditionText (Get-ScriptCondition $k); $o = Get-ScriptCondition $k 'ScriptOrder'; if ($o) { $when += ', ' + (Get-StudioOrderText $o) }; if ($Ph -eq 'Desktop' -and (Get-ScriptCondition $k 'ScriptNoConsole')) { $when += ', ' + (Tr 'senza finestra di PowerShell') }; if ($Ph -eq 'Desktop' -and (Get-ScriptCondition $k 'ScriptNoWait')) { $when += ', ' + (Tr 'resta attivo durante le app') }
             if ($Ph -in 'SetupComplete', 'Desktop') { $na = @(Get-ChildItem -LiteralPath (Get-ScriptFilesDir $Ph $p) -File -ErrorAction SilentlyContinue).Count; if ($na) { $when += ', ' + ((Tr '{0} file allegati') -f $na) } }
             $row = $t.NewRow(); $row['Name'] = $leaf + $(if ($miss) { '   ' + (Tr '(file mancante)') } else { '' }); $row['Path'] = [string]$p; $row['Shown'] = $(if ($full.StartsWith($script:Project.Workspace.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { '.' + $full.Substring($script:Project.Workspace.TrimEnd('\').Length) } else { $full }); $row['When'] = $when
             $row['Enabled'] = -not (Get-ScriptCondition $k 'ScriptDisabled'); $row['Seq'] = $(if ($Ph -in 'SetupComplete', 'Desktop') { [string]$pos } else { '' }); $t.Rows.Add($row)
@@ -1665,7 +1665,7 @@ foreach ($key in @((Get-StudioScriptDirs).Keys)) {
         if (-not $p) { Show-Msg 'Seleziona prima uno script nella tabella.' | Out-Null; return }
         if (-not (Confirm-Msg ((Tr "Togliere {0} dall'elenco di questa fase?`n`nIl file resta nella cartella degli script.") -f (Split-Path $p -Leaf)))) { return }
         $script:Project.Scripts[$key] = @(@($script:Project.Scripts[$key]) | Where-Object { $_ -and $_ -ne $p })
-        $k = Get-ScriptKey $key $p; foreach ($m in 'ScriptConditions', 'ScriptOrder', 'ScriptDisabled', 'ScriptSeq', 'ScriptNoConsole') { Set-ScriptCondition $k '' $m }
+        $k = Get-ScriptKey $key $p; foreach ($m in 'ScriptConditions', 'ScriptOrder', 'ScriptDisabled', 'ScriptSeq', 'ScriptNoConsole', 'ScriptNoWait') { Set-ScriptCondition $k '' $m }
         Update-ScriptGrid $key
     })
     $UI["ScDir$key"].Add_Click({ $key = [string]$this.Tag; if ($script:Project) { $d = Get-ScriptDir $key; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe "`"$d`"" } })
@@ -1748,10 +1748,10 @@ function Get-StudioOrderText([string]$Order) {
     $n = if ($row -and [string]$row.Name) { [string]$row.Name } else { $id }
     if ($Order -like 'before:*') { (Tr 'subito prima di {0}') -f $n } else { (Tr 'subito dopo {0}') -f $n }
 }
-# Restituisce @{ Condition ('' = sempre); Order; Console } o $null se annullato. -WithOrder: mostra anche il momento e la
+# Restituisce @{ Condition ('' = sempre); Order; Console; NoWait } o $null se annullato. -WithOrder: mostra anche il momento e la
 # scelta della finestra di PowerShell (script del desktop)
 # -FilesDir: cartella degli allegati dello script (<fase>\Allegati\<nome script>): si aggiungono e tolgono qui, si copiano all'OK
-function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [switch]$WithOrder, [bool]$Console = $true, [string]$FilesDir = '') {
+function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [switch]$WithOrder, [bool]$Console = $true, [string]$FilesDir = '', [bool]$NoWait = $false) {
     [xml]$x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   Title="DeployBench" Width="1040" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="CanResize" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13">
@@ -1800,6 +1800,8 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
   </GroupBox>
   <CheckBox x:Name="CdConsole" Content="Mostra la finestra di PowerShell mentre lo script gira" Margin="0,2,0,2"/>
   <TextBlock x:Name="CdConsoleTip" Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Senza spunta lo script gira senza console: le sue finestre si vedono lo stesso e l'output va in Apps.log."/>
+  <CheckBox x:Name="CdNoWait" Content="Non aspettare che lo script finisca" Margin="0,2,0,2"/>
+  <TextBlock x:Name="CdNoWaitTip" Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Per gli script che devono restare attivi durante l'installazione (es. tenere sveglio il PC): scegli anche Prima di tutte le app. Viene chiuso quando le app sono finite."/>
   <GroupBox x:Name="CdFilesBox" Header="File allegati allo script" Margin="0,4,0,8">
    <StackPanel Margin="6,6,6,4">
     <DockPanel>
@@ -1822,7 +1824,7 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
 </Window>
 '@
     $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
-    $c = @{}; foreach ($n in 'CdTitle', 'CdAlways', 'CdIf', 'CdIfPanel', 'CdJoinAnd', 'CdJoinOr', 'CdAppsAny', 'CdAppsAll', 'CdAppsOn', 'CdApps', 'CdManOn', 'CdMan', 'CdModOn', 'CdMod', 'CdNameOn', 'CdName', 'CdAdv', 'CdExpr', 'CdPreview', 'CdOk', 'CdVars', 'CdOrderBox', 'CdOrdEnd', 'CdOrdStart', 'CdOrdBefore', 'CdOrdAfter', 'CdOrdBeforeApp', 'CdOrdAfterApp', 'CdConsole', 'CdConsoleTip', 'CdFilesBox', 'CdFiles', 'CdFileAdd', 'CdFileDel', 'CdFileDir', 'CdRight', 'CdRightCol') { $c[$n] = $w.FindName($n) }
+    $c = @{}; foreach ($n in 'CdTitle', 'CdAlways', 'CdIf', 'CdIfPanel', 'CdJoinAnd', 'CdJoinOr', 'CdAppsAny', 'CdAppsAll', 'CdAppsOn', 'CdApps', 'CdManOn', 'CdMan', 'CdModOn', 'CdMod', 'CdNameOn', 'CdName', 'CdAdv', 'CdExpr', 'CdPreview', 'CdOk', 'CdVars', 'CdOrderBox', 'CdOrdEnd', 'CdOrdStart', 'CdOrdBefore', 'CdOrdAfter', 'CdOrdBeforeApp', 'CdOrdAfterApp', 'CdConsole', 'CdConsoleTip', 'CdNoWait', 'CdNoWaitTip', 'CdFilesBox', 'CdFiles', 'CdFileAdd', 'CdFileDel', 'CdFileDir', 'CdRight', 'CdRightCol') { $c[$n] = $w.FindName($n) }
     Set-StudioDialogStyle $w $c.CdOk
     $w.Owner = $Win; $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 20; $w.MaxWidth = [System.Windows.SystemParameters]::WorkArea.Width - 20
     $c.CdTitle.Text = (Tr 'Quando eseguire: {0}') -f $What
@@ -1852,9 +1854,9 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
     $c.CdExpr.Text = $Current
     if (-not $Current -or -not $Current.Trim()) { $c.CdAlways.IsChecked = $true } elseif ($o.Simple) { $c.CdIf.IsChecked = $true } else { $c.CdAdv.IsChecked = $true }
     # Momento (solo script del desktop)
-    if (-not $WithOrder) { $c.CdOrderBox.Visibility = 'Collapsed'; $c.CdConsole.Visibility = 'Collapsed'; $c.CdConsoleTip.Visibility = 'Collapsed' }
+    if (-not $WithOrder) { $c.CdOrderBox.Visibility = 'Collapsed'; $c.CdConsole.Visibility = 'Collapsed'; $c.CdConsoleTip.Visibility = 'Collapsed'; $c.CdNoWait.Visibility = 'Collapsed'; $c.CdNoWaitTip.Visibility = 'Collapsed' }
     if (-not $WithOrder -and -not $FilesDir) { $c.CdRight.Visibility = 'Collapsed'; $c.CdRightCol.Width = [System.Windows.GridLength]::new(0); $w.Width = 600 }
-    $c.CdConsole.IsChecked = $Console
+    $c.CdConsole.IsChecked = $Console; $c.CdNoWait.IsChecked = $NoWait
     foreach ($row in @($script:Tables.Apps.Rows | Where-Object { [string]$_.Id })) {
         foreach ($cbx in $c.CdOrdBeforeApp, $c.CdOrdAfterApp) { $it = New-Object System.Windows.Controls.ComboBoxItem; $it.Content = $(if ([string]$row.Name) { [string]$row.Name } else { [string]$row.Id }); $it.Tag = [string]$row.Id; [void]$cbx.Items.Add($it) }
     }
@@ -1921,7 +1923,7 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
                 $pa = Split-Path $FilesDir -Parent; if ((Test-Path -LiteralPath $pa) -and -not @(Get-ChildItem -LiteralPath $pa -Force -ErrorAction SilentlyContinue).Count) { Remove-Item -LiteralPath $pa -Force }
             } catch { [void][System.Windows.MessageBox]::Show($w, ((Tr 'Allegati non copiati: {0}') -f $_.Exception.Message), 'DeployBench'); return }
         }
-        $res.Value = [pscustomobject]@{ Condition = $e; Order = (& $getOrder); Console = [bool]$c.CdConsole.IsChecked }; $w.DialogResult = $true
+        $res.Value = [pscustomobject]@{ Condition = $e; Order = (& $getOrder); Console = [bool]$c.CdConsole.IsChecked; NoWait = [bool]$c.CdNoWait.IsChecked }; $w.DialogResult = $true
     }.GetNewClosure())
     & $refresh
     if ($w.ShowDialog()) { return $res.Value }
@@ -1945,8 +1947,8 @@ foreach ($ph in 'SetupComplete', 'Desktop') {
         $p = Get-ScriptSelected $ph
         if (-not $p) { Show-Msg 'Seleziona prima uno script nella tabella, poi premi Condizione...' | Out-Null; return }
         $k = Get-ScriptKey $ph $p
-        $v = Show-ConditionDialog (Split-Path $p -Leaf) (Get-ScriptCondition $k) (Get-ScriptCondition $k 'ScriptOrder') -WithOrder:($ph -eq 'Desktop') -Console:(-not (Get-ScriptCondition $k 'ScriptNoConsole')) -FilesDir $(if ($ph -in 'SetupComplete', 'Desktop') { Get-ScriptFilesDir $ph $p } else { '' })
-        if ($null -ne $v) { Set-ScriptCondition $k $v.Condition; if ($ph -eq 'Desktop') { Set-ScriptCondition $k $v.Order 'ScriptOrder'; Set-ScriptCondition $k $(if ($v.Console) { '' } else { '1' }) 'ScriptNoConsole' }; Update-ScriptGrid $ph; Select-ScriptRow $ph $p }
+        $v = Show-ConditionDialog (Split-Path $p -Leaf) (Get-ScriptCondition $k) (Get-ScriptCondition $k 'ScriptOrder') -WithOrder:($ph -eq 'Desktop') -Console:(-not (Get-ScriptCondition $k 'ScriptNoConsole')) -FilesDir $(if ($ph -in 'SetupComplete', 'Desktop') { Get-ScriptFilesDir $ph $p } else { '' }) -NoWait:([bool](Get-ScriptCondition $k 'ScriptNoWait'))
+        if ($null -ne $v) { Set-ScriptCondition $k $v.Condition; if ($ph -eq 'Desktop') { Set-ScriptCondition $k $v.Order 'ScriptOrder'; Set-ScriptCondition $k $(if ($v.Console) { '' } else { '1' }) 'ScriptNoConsole'; Set-ScriptCondition $k $(if ($v.NoWait) { '1' } else { '' }) 'ScriptNoWait' }; Update-ScriptGrid $ph; Select-ScriptRow $ph $p }
     })
 }
 # Prova in Sandbox di uno script SetupComplete/Desktop: prima si scelgono le app da installare (spuntate quelle che la
@@ -2009,7 +2011,7 @@ foreach ($ph in 'SetupComplete', 'Desktop') {
         $rows = Select-StudioSandboxApps $name (Get-ScriptCondition $k) $order $ph
         if ($null -eq $rows) { return }
         Start-StudioSandbox $rows @{ Phase = $ph; Path = $f; Name = $name; Condition = (Get-ScriptCondition $k); Order = $order
-                                     Console = -not (Get-ScriptCondition $k 'ScriptNoConsole'); FilesDir = (Get-ScriptFilesDir $ph $p) }
+                                     Console = -not (Get-ScriptCondition $k 'ScriptNoConsole'); NoWait = ($ph -eq 'Desktop' -and [bool](Get-ScriptCondition $k 'ScriptNoWait')); FilesDir = (Get-ScriptFilesDir $ph $p) }
     })
 }
 # Supporti
