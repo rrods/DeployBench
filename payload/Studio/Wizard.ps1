@@ -177,12 +177,7 @@ try {
     # Scelta automatica: solo per codice hardware (Drivers\<Produttore>\<ID> - <descrizione>), mai per nome del modello
     $DefaultIndex = 0
     $MyVendor = Get-StudioVendorKey $Dev.Manufacturer
-    if ($Dev.HardwareId) {
-        for ($i = 1; $i -lt $Options.Count; $i++) {
-            $vf, $mf = $Options[$i].Folder -split '\\', 2
-            if ((Get-StudioVendorKey $vf) -eq $MyVendor -and (Get-StudioDriverFolderId $mf) -eq $Dev.HardwareId) { $DefaultIndex = $i; break }
-        }
-    }
+    $DefaultIndex = [math]::Max(0, (Find-StudioDriverFolder @($Options | ForEach-Object { [string]$_.Folder }) $Dev.Manufacturer $Dev.HardwareId))
     if ($DefaultIndex -eq 0 -and $Options.Count -gt 1) { Write-Host ((T "Nessuna cartella driver per {0} ID {1}: crea Drivers\{0}\{1} - <descrizione>") -f $MyVendor, $Dev.HardwareId) -ForegroundColor Yellow }
 
     # Applicazioni

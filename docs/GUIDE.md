@@ -587,6 +587,18 @@ From then on, the wizard picks these drivers by itself on every PC of that model
 
 For scripts: `IdentificaPC.exe /text > pc.txt` writes the same details as text. The tool is in English; `/it` shows it in Italian.
 
+### Name of the manufacturer folder
+
+For HP, Dell, Lenovo and Microsoft the folder must have the brand name. For other PCs (ASUS, custom-built, smaller brands)
+the code is what counts: the manufacturer folder can have any name, because many motherboards only report
+"System manufacturer". Note: some codes are shared by several similar motherboards.
+
+### Rename or move the driver folders
+
+You can rename the folders in File Explorer: only the code before ` - ` counts. Then press **Rescan Drivers folder**: the
+list matches the folders that are really there. Renamed folders keep their row, missing ones leave the list and new ones
+are added. Nothing is deleted from the disk.
+
 ### Choose the drivers to save
 
 **Save drivers...** (IdentificaPC.exe) and **Export this PC's drivers** (DeployBench) open the same list:

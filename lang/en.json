@@ -42,6 +42,8 @@
         "Prova lo script selezionato in Windows Sandbox, con le app che scegli, nel momento impostato in Condizione...":  "Tests the selected script in Windows Sandbox, with the apps you choose, at the time set in Condition...",
         "File non trovato: {0}":  "File not found: {0}",
         "Dettagli...":  "Details...",
+        "Cartella non trovata: {0}":  "Folder not found: {0}",
+        "Cartella Drivers riletta: {0} aggiunte, {1} rinominate, {2} tolte dall\u0027elenco.":  "Drivers folder rescanned: {0} added, {1} renamed, {2} removed from the list.",
         "Tutte le impostazioni dell\u0027app selezionata: file, disco, spazio, verifica, timeout e variabili da usare negli script (anche con doppio clic sulla riga)":  "All the settings of the selected app: files, disk, space, verify, timeout and the variables to use in scripts (also by double-clicking the row)",
         "Tipi: exe = installer + argomenti; msi = msiexec /i /qn; ps1 = script PowerShell; office = Office Deployment Tool. Le app si installano dall\u0027alto in basso (Su / Giu\u0027). Disco, spazio, verifica, timeout e variabili per gli script: seleziona un\u0027app e premi Dettagli... (o doppio clic sulla riga).":  "Types: exe = installer + arguments; msi = msiexec /i /qn; ps1 = PowerShell script; office = Office Deployment Tool. Apps install top to bottom (Up / Down). Disk, space, verify, timeout and script variables: select an app and press Details... (or double-click the row).",
         "Installazione":  "Installation",

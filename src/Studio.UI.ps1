@@ -1257,12 +1257,34 @@ $UI.DrvRemove.Add_Click({
     Remove-SelectedRows $UI.DrvCustom
 })
 $UI.DrvScan.Add_Click({
+    if (-not $script:Project) { return }
     $root = Join-Path $script:Project.Workspace 'Drivers'
-    $have = @($script:Tables.Custom.Rows | ForEach-Object { "$($_.Vendor)\$($_.Model)" })
-    foreach ($v in Get-ChildItem $root -Directory -ErrorAction SilentlyContinue) { foreach ($m in Get-ChildItem $v.FullName -Directory) {
-        if ($have -notcontains "$($v.Name)\$($m.Name)") { Add-TableRow 'Custom' @{ Vendor = $v.Name; Model = $m.Name; Source = $m.FullName } }
-    } }
+    # Senza la cartella Drivers (disco scollegato) non si toglie niente dall'elenco
+    if (-not (Test-Path -LiteralPath $root)) { Show-Msg ((Tr 'Cartella non trovata: {0}') -f $root) 'Warning' | Out-Null; return }
+    $t = $script:Tables.Custom; $key = { param($r) "$($r['Vendor'])\$($r['Model'])" }
+    $disk = @(foreach ($v in Get-ChildItem -LiteralPath $root -Directory) { foreach ($m in Get-ChildItem -LiteralPath $v.FullName -Directory) {
+        [pscustomobject]@{ Vendor = $v.Name; Model = $m.Name; Path = $m.FullName; Id = "$($v.Name)\$(Get-StudioDriverFolderId $m.Name)" } } })
+    # Righe senza piu' la cartella (le righe ancora da compilare restano)
+    $gone = @($t.Rows | Where-Object { ([string]$_['Vendor']).Trim() -and ([string]$_['Model']).Trim() -and -not (Test-Path -LiteralPath (Join-Path $root (& $key $_))) })
+    $ren = 0; $del = 0; $add = 0
+    foreach ($r in $gone) {
+        # Rinominata: stesso produttore e codice, una sola cartella possibile. Con piu' cartelle (es. W10 e W11) non si indovina
+        $id = "$($r['Vendor'])\$(Get-StudioDriverFolderId ([string]$r['Model']))"
+        $c = @($disk | Where-Object { $_.Id -eq $id })
+        $twin = @($gone | Where-Object { "$($_['Vendor'])\$(Get-StudioDriverFolderId ([string]$_['Model']))" -eq $id })
+        if ($c.Count -eq 1 -and $twin.Count -eq 1) {
+            $row = @($t.Rows | Where-Object { (& $key $_) -eq "$($c[0].Vendor)\$($c[0].Model)" })[0]
+            if (-not $row) { $r['Model'] = $c[0].Model; $ren++; continue }
+            # Gia' nell'elenco con il nome nuovo: prende l'origine vera dalla riga vecchia
+            if ([string]$r['Source'] -and [string]$row['Source'] -in '', $c[0].Path) { $row['Source'] = [string]$r['Source'] }
+        }
+        $del++
+    }
+    foreach ($r in $gone) { if (-not (Test-Path -LiteralPath (Join-Path $root (& $key $r)))) { $t.Rows.Remove($r) } }
+    $have = @($t.Rows | ForEach-Object { & $key $_ })
+    foreach ($d in $disk) { if ($have -notcontains "$($d.Vendor)\$($d.Model)") { Add-TableRow 'Custom' @{ Vendor = $d.Vendor; Model = $d.Model; Source = $d.Path }; $add++ } }
     Update-DriverInf
+    Write-Activity ((Tr 'Cartella Drivers riletta: {0} aggiunte, {1} rinominate, {2} tolte dall''elenco.') -f $add, $ren, $del)
 })
 
 # Applicazioni

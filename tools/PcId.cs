@@ -112,6 +112,7 @@ static class PcId
         if (Regex.IsMatch(m, @"^Dell", RegexOptions.IgnoreCase)) return "Dell";
         if (Regex.IsMatch(m, @"^Lenovo", RegexOptions.IgnoreCase)) return "Lenovo";
         if (Regex.IsMatch(m, @"^Microsoft", RegexOptions.IgnoreCase)) return "Microsoft";
+        if (Regex.IsMatch(m, @"^ASUS", RegexOptions.IgnoreCase)) return "ASUS";   // ASUSTeK COMPUTER INC.
         var first = m.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
         return first.Length > 0 ? Regex.Replace(first[0], "[^A-Za-z0-9]", "") : "";
     }

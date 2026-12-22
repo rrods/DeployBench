@@ -593,6 +593,18 @@ Da quel momento il wizard sceglie da solo questi driver su ogni PC di quel model
 
 Per gli script: `IdentificaPC.exe /text > pc.txt` scrive gli stessi dettagli come testo. Il programma è in inglese; con `/it` è in italiano.
 
+### Nome della cartella del produttore
+
+Per HP, Dell, Lenovo e Microsoft la cartella deve avere il nome della marca. Per gli altri PC (ASUS, assemblati, marche
+minori) conta il codice: la cartella del produttore può chiamarsi come vuoi, perché molte schede madri dichiarano solo
+"System manufacturer". Attenzione: alcuni codici valgono per più schede madri simili.
+
+### Rinominare o spostare le cartelle dei driver
+
+Puoi rinominare le cartelle da Esplora file: conta solo il codice prima di ` - `. Poi premi **Rileggi cartella Drivers**:
+l'elenco si allinea alle cartelle che ci sono davvero. Le cartelle rinominate restano nella stessa riga, quelle sparite
+escono dall'elenco e quelle nuove si aggiungono. Sul disco non viene cancellato niente.
+
 ### Scegliere i driver da salvare
 
 **Salva i driver...** (IdentificaPC.exe) ed **Esporta i driver di questo PC** (DeployBench) aprono lo stesso elenco:

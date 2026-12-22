@@ -97,6 +97,7 @@ function Get-StudioVendorKey([string]$Manufacturer) {
         '^\s*Dell' { return 'Dell' }
         '^\s*Lenovo' { return 'Lenovo' }
         '^\s*Microsoft' { return 'Microsoft' }
+        '^\s*ASUS' { return 'ASUS' }   # ASUSTeK COMPUTER INC.
     }
     ((($Manufacturer.Trim() -split '\s+')[0]) -replace '[^A-Za-z0-9]', '')
 }
@@ -114,6 +115,24 @@ function Get-StudioHardwareId([string]$Manufacturer, [string]$Model, [string]$Sk
     }
     foreach ($x in $c) { $x = ([string]$x).Trim(); if ($x -and $x -notmatch $junk) { return ($x -replace '[\\/:*?"<>|]', '_') } }
     ''
+}
+
+# Fra le cartelle "<Produttore>\<ID> - <descrizione>" quella del PC: indice, -1 se non c'e'. Prima produttore e codice; poi,
+# solo per i PC assemblati e le marche minori, il codice da solo: molte schede madri dichiarano un produttore generico
+# ("System manufacturer"). HP, Dell, Lenovo e Microsoft restano rigidi: hanno codici corti che possono coincidere fra marche.
+function Find-StudioDriverFolder([string[]]$Folders, [string]$Manufacturer, [string]$HardwareId) {
+    if (-not $HardwareId) { return -1 }
+    $big = 'HP', 'Dell', 'Lenovo', 'Microsoft'; $mine = Get-StudioVendorKey $Manufacturer
+    foreach ($exact in $true, $false) {
+        if (-not $exact -and $big -contains $mine) { break }
+        for ($i = 0; $i -lt $Folders.Count; $i++) {
+            $vf, $mf = $Folders[$i] -split '\\', 2
+            if (-not $mf -or (Get-StudioDriverFolderId $mf) -ne $HardwareId) { continue }
+            $k = Get-StudioVendorKey $vf
+            if ($(if ($exact) { $k -eq $mine } else { $big -notcontains $k })) { return $i }
+        }
+    }
+    return -1
 }
 
 # Cartella driver "<ID> - <descrizione>": conta solo l'ID prima di " - ", la descrizione e' libera.
