@@ -472,6 +472,18 @@ il deploy funziona, ma USMT e catture richiedono la chiavetta o la deployment sh
 
 ![Fine](images/14-done.jpg)
 
+Se qualcosa non è riuscito puoi scegliere subito:
+
+![Configurazione incompleta](images/14b-remove-all.jpg)
+
+- **Rimuovi tutto**: rinunci e pulisci adesso, dopo una conferma. Cancella installer copiati, file del deploy e attività, e non ti chiede più
+  nulla. Il riavvio serve solo a togliere gli ultimi file ancora in uso.
+- **Riavvia ora** o **Chiudi**: al prossimo accesso potrai riprovare solo quello che manca.
+
+L'elenco mostra anche le app che si completano con il riavvio: **Rimuovi tutto** non le tocca.
+
+Il motivo dell'errore è nel log (**Apri il log**): per le app con uno script trovi anche quello che lo script ha scritto.
+
 **Lascia la chiavetta inserita** fino alla fine dell'installazione delle app: log e dati utente vengono salvati lì.
 
 ### Cosa succede dietro le quinte
@@ -484,8 +496,8 @@ il deploy funziona, ma USMT e catture richiedono la chiavetta o la deployment sh
    e registra l'attività che al primo accesso mostra la finestra di avanzamento e installa le app.
    Se qualcosa non riesce (un'app, uno script Desktop, un passo), all'accesso successivo una finestra elenca cosa manca
    e chiede: **Riprova** rifà solo quello che non è riuscito (le app già installate e gli script già eseguiti non si
-   ripetono); **No, rimuovi tutto** cancella installer copiati, file del deploy e attività, e non chiede più nulla.
-   I log in `C:\OSDCloud\Logs` restano.
+   ripetono); **Rimuovi tutto** chiede conferma, cancella installer copiati, file del deploy e attività, e non chiede più nulla.
+   I log restano in `C:\Windows\Logs\DeployBench`.
 6. I log restano sul PC in `C:\Windows\Logs\DeployBench`. Durante il deploy DeployBench non scrive niente sulla chiavetta,
    a meno che in **Crea l'ISO e prova** spunti **Durante il deploy scrivi i log sulla chiavetta** (allora anche in
    `OSDCloud\Logs\<nome PC>` e `OSDCloudLogs\<seriale>`).

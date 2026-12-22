@@ -70,17 +70,62 @@ function New-Label($Parent, $x, $y, $w, $h, $text, $size, $color, [switch]$Bold,
 }
 function New-Btn($Parent, $x, $y, $w, $h, $text, [switch]$Primary) {
     $b = New-Ctl 'System.Windows.Forms.Button' $Parent $x $y $w $h $text
-    $b.FlatStyle = "Flat"
+    $b.FlatStyle = "Flat"; $b.FlatAppearance.BorderSize = 0
     $b.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 9.5)
     $b.Cursor = "Hand"
-    $b.ForeColor = $C.Text
-    if ($Primary) { $b.BackColor = $C.Accent; $b.FlatAppearance.BorderSize = 0 }
-    else { $b.BackColor = $C.Card; $b.FlatAppearance.BorderColor = $C.Track }
+    Set-BtnStyle $b $(if ($Primary) { 'primary' } else { 'normal' })
+    Set-Round $b 8
     return $b
+}
+# primary = azione consigliata, normal = secondaria, link = solo testo rosso (rinuncia), danger = conferma di cancellazione
+function Set-BtnStyle($b, [string]$Style) {
+    $c1, $c2, $c3 = switch ($Style) {
+        'primary' { $C.Accent, (RGB 104 160 255), $C.Text }
+        'danger'  { (RGB 214 69 69), (RGB 232 92 92), $C.Text }
+        'link'    { $C.Bg, (RGB 52 36 42), $C.Err }
+        default   { (RGB 46 52 64), (RGB 60 67 82), $C.Text }
+    }
+    $b.BackColor = $c1; $b.FlatAppearance.MouseOverBackColor = $c2; $b.FlatAppearance.MouseDownBackColor = $c1; $b.ForeColor = $c3
 }
 function Set-Round($f, $r) {
     $f.Region = [System.Drawing.Region]::FromHrgn([OsdNative]::CreateRoundRectRgn(0, 0, $f.Width + 1, $f.Height + 1, (S $r), (S $r)))
 }
+
+# Riquadro con una riga per voce: simbolo, nome e motivo a destra. $Rows = @{ Kind = 'fail' | 'wait' | 'note'; Text; Why }
+function New-Card($Parent, $x, $y, $w, $Rows) {
+    $max = 7; $all = @($Rows); $show = @($all | Select-Object -First $max)
+    if ($all.Count -gt $max) { $show += @{ Kind = 'more'; Text = (T "e altri {0}") -f ($all.Count - $max) } }
+    $p = New-Ctl 'System.Windows.Forms.Panel' $Parent $x $y $w 10 $null
+    $p.BackColor = $C.Card
+    $cy = 8
+    foreach ($r in $show) {
+        $gl, $col = switch ($r.Kind) { 'fail' { [string][char]0xE711, $C.Err } 'wait' { [string][char]0xE777, $C.Accent } 'note' { $G.Warn, $C.Warn } default { '', $C.Sub } }
+        $ic = New-Label $p 12 ($cy + 1) 22 22 $gl 9 $col -Family $IconFont; $ic.TextAlign = 'MiddleCenter'
+        $why = [string]$r.Why
+        $ww = if ($why) { [int][math]::Min($w * 0.55, [System.Windows.Forms.TextRenderer]::MeasureText($why, (New-Object System.Drawing.Font('Segoe UI', 8.5))).Width / $Dpi + 10) } else { 0 }
+        $tw = $w - 52 - $ww
+        $l = New-Label $p 40 $cy $tw 24 ([string]$r.Text) 9.5 $(if ($r.Kind -eq 'more') { $C.Sub } else { $C.Text }); $l.TextAlign = 'MiddleLeft'; $l.AutoEllipsis = $true
+        # Testi lunghi (es. spazio insufficiente sul disco): su piu' righe, mai tagliati
+        $h = [math]::Max(24, [int]([System.Windows.Forms.TextRenderer]::MeasureText($l.Text, $l.Font, (New-Object System.Drawing.Size(($l.Width - (S 6)), 0)), [System.Windows.Forms.TextFormatFlags]::WordBreak).Height / $Dpi) + 6)
+        $h = [math]::Min($h, 80); $l.Height = S $h
+        if ($why) { $e = New-Label $p (40 + $tw) $cy $ww 24 $why 8.5 $C.Sub; $e.TextAlign = 'MiddleRight'; $e.AutoEllipsis = $true }
+        $cy += $h + 2
+    }
+    $p.Height = S ($cy + 6)
+    Set-Round $p 10
+    return $p
+}
+function Get-TextHeight($l) { [System.Windows.Forms.TextRenderer]::MeasureText($l.Text, $l.Font, (New-Object System.Drawing.Size(($l.Width - (S 6)), 0)), ([System.Windows.Forms.TextFormatFlags]::WordBreak -bor [System.Windows.Forms.TextFormatFlags]::TextBoxControl)).Height + (S 6) }
+# Riga colorata in alto e cerchio dietro l'icona, nel colore dello stato
+function Add-Chrome($f, $ic) {
+    $ic.TextAlign = 'MiddleCenter'
+    $f.Add_Paint({ param($s, $e)
+        $e.Graphics.SmoothingMode = 'AntiAlias'
+        $b1 = New-Object System.Drawing.SolidBrush $ic.ForeColor; $b2 = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(38, $ic.ForeColor))
+        $e.Graphics.FillRectangle($b1, 0, 0, $s.Width, (S 3)); $e.Graphics.FillEllipse($b2, $ic.Left, $ic.Top, $ic.Width - 1, $ic.Height - 1)
+        $b1.Dispose(); $b2.Dispose() }.GetNewClosure())
+}
+$RemoveText = "Gli installer copiati e i file del deploy vengono cancellati subito e quello che manca non verra' piu' ritentato. I programmi gia' installati restano."
 
 # ===================== Finestra di avanzamento (in basso a destra) =====================
 $W = 420; $H = 200
@@ -98,12 +143,11 @@ function Set-Corner {
 }
 Set-Corner
 Set-Round $Form 18
-$Form.Add_Paint({ param($s, $e)
-    $e.Graphics.FillRectangle((New-Object System.Drawing.SolidBrush $C.Accent), 0, 0, $s.Width, (S 3)) })
 
-$Icon     = New-Label $Form 18 20 34 34 $G.Gear 18 $C.Accent -Family $IconFont
-$Title    = New-Label $Form 58 16 300 24 (T "Configurazione del PC") 11.5 $C.Text -Bold
-$Sub      = New-Label $Form 58 40 340 20 ($env:COMPUTERNAME) 8.5 $C.Sub
+$Icon     = New-Label $Form 20 18 40 40 $G.Gear 14 $C.Accent -Family $IconFont
+Add-Chrome $Form $Icon
+$Title    = New-Label $Form 70 16 330 24 (T "Configurazione del PC") 11.5 $C.Text -Bold
+$Sub      = New-Label $Form 71 40 330 20 ($env:COMPUTERNAME) 8.5 $C.Sub
 $Step     = New-Label $Form 20 76 255 24 (T "Preparazione...") 10.5 $C.Text
 $Pct      = New-Label $Form 275 76 125 24 "" 10.5 $C.Sub
 $Pct.TextAlign = "TopRight"
@@ -113,9 +157,14 @@ $Fill     = New-Ctl 'System.Windows.Forms.Panel' $Track 0 0 0 6 $null
 $Fill.BackColor = $C.Accent
 $Detail   = New-Label $Form 20 122 ($W - 40) 40 "" 9 $C.Sub
 $Footer   = New-Label $Form 20 ($H - 30) ($W - 40) 20 (T "Non spegnere il computer e non togliere la chiavetta.") 8 $C.Sub
-$BtnMain  = New-Btn $Form ($W - 250) ($H - 48) 120 32 (T "Riavvia ora") -Primary
-$BtnClose = New-Btn $Form ($W - 122) ($H - 48) 102 32 (T "Chiudi")
-$BtnMain.Visible = $false; $BtnClose.Visible = $false
+# Pulsanti del riepilogo: li dispone Set-View
+$BtnMain  = New-Btn $Form 20 ($H - 48) 100 34 ''
+$BtnClose = New-Btn $Form 20 ($H - 48) 100 34 ''
+$BtnClean = New-Btn $Form 20 ($H - 48) 100 34 ''
+foreach ($b in $BtnMain, $BtnClose, $BtnClean) { $b.Visible = $false; $b.Add_Click({ $script:Choice = [string]$this.Tag }) }
+$LogLink  = New-Label $Form 20 0 200 20 (T "Apri il log") 9 $C.Accent
+$LogLink.Cursor = 'Hand'; $LogLink.Visible = $false
+$LogLink.Add_Click({ try { Start-Process notepad.exe ('"' + $script:LogShown + '"') } catch {} })
 
 # Barra: valore 0..1, oppure indeterminata (segmento che scorre)
 $script:Indet = $false; $script:AnimX = 0
@@ -141,7 +190,7 @@ function Set-Status([string]$StepText, [string]$DetailText, [string]$Glyph = $nu
     $Step.Text = $StepText
     if ($null -ne $DetailText) { $Detail.Text = $DetailText }
     if ($Glyph) { $Icon.Text = $Glyph }
-    if ($GlyphColor) { $Icon.ForeColor = $GlyphColor }
+    if ($GlyphColor -and $Icon.ForeColor -ne $GlyphColor) { $Icon.ForeColor = $GlyphColor; $Form.Invalidate() }
     Pump
 }
 function Wait-Ms([int]$ms) {
@@ -211,32 +260,48 @@ function Show-InternetPrompt {
 }
 
 # ===================== Domanda: lavoro rimasto incompleto =====================
-function Show-IncompletePrompt([string[]]$Items) {
-    $DW = 500; $DH = 290
+function Show-IncompletePrompt([string[]]$Items, $Why) {
+    $DW = 500
     $D = New-Object System.Windows.Forms.Form
     $D.Text = T "Configurazione incompleta"
     $D.FormBorderStyle = "None"
-    $D.StartPosition = "CenterScreen"
+    $D.StartPosition = "Manual"
     $D.ShowInTaskbar = $true
     $D.TopMost = $true
     $D.BackColor = $C.Bg
-    $D.Size = New-Object System.Drawing.Size((S $DW), (S $DH))
-    Set-Round $D 18
-    $D.Add_Paint({ param($s, $e) $e.Graphics.FillRectangle((New-Object System.Drawing.SolidBrush $C.Warn), 0, 0, $s.Width, (S 3)) })
-    $list = @($Items | Select-Object -First 5 | ForEach-Object { "  - $_" })
-    if ($Items.Count -gt 5) { $list += "  ... " + ((T "e altri {0}") -f ($Items.Count - 5)) }
-    [void](New-Label $D 26 28 48 48 $G.Warn 26 $C.Warn -Family $IconFont)
-    [void](New-Label $D 84 28 390 30 (T "Configurazione incompleta") 14 $C.Text -Bold)
-    [void](New-Label $D 86 66 390 150 ((T "Alcune cose non sono state completate:") + "`r`n" + ($list -join "`r`n") +
-        "`r`n`r`n" + (T "Vuoi riprovare adesso? Con No i file di installazione rimasti sul PC vengono cancellati e la domanda non comparira' piu'.")) 9.5 $C.Sub)
-    $b1 = New-Btn $D ($DW - 336) ($DH - 62) 150 38 (T "Riprova") -Primary
-    $b2 = New-Btn $D ($DW - 176) ($DH - 62) 150 38 (T "No, rimuovi tutto")
-    $D.AcceptButton = $b1
-    $b1.Add_Click({ $D.DialogResult = "OK"; $D.Close() })
-    $b2.Add_Click({ $D.DialogResult = "Cancel"; $D.Close() })
+    $ic = New-Label $D 24 24 44 44 $G.Warn 16 $C.Warn -Family $IconFont
+    Add-Chrome $D $ic
+    $tt = New-Label $D 82 22 394 28 (T "Configurazione incompleta") 14 $C.Text -Bold
+    [void](New-Label $D 84 50 390 20 $env:COMPUTERNAME 9 $C.Sub)
+    $rows = @($Items | ForEach-Object { @{ Kind = 'fail'; Text = $_; Why = $(if ($Why) { $Why.PSObject.Properties[[string]$_].Value }) } })
+    $card = New-Card $D 24 88 ($DW - 48) $rows
+    $tx = New-Label $D 24 0 ($DW - 48) 20 '' 9.5 $C.Sub
+    $b1 = New-Btn $D ($DW - 174) 0 150 38 '' -Primary
+    $b2 = New-Btn $D 24 0 150 38 ''
+    $script:PromptStep = ''
+    $show = {
+        param([string]$Step)
+        $script:PromptStep = $Step; $ask = $Step -eq 'confirm'
+        $tt.Text = if ($ask) { T "Rimuovere tutto?" } else { T "Configurazione incompleta" }
+        $card.Visible = -not $ask
+        $tx.Text = if ($ask) { T $RemoveText } else { T "Vuoi riprovare adesso? Le cose gia' fatte non si ripetono." }
+        $tx.Top = if ($ask) { S 92 } else { $card.Bottom + (S 14) }; $tx.Height = Get-TextHeight $tx
+        $b1.Text = if ($ask) { T "Annulla" } else { T "Riprova" }; Set-BtnStyle $b1 $(if ($ask) { 'normal' } else { 'primary' })
+        $b2.Text = if ($ask) { T "Si', rimuovi" } else { T "Rimuovi tutto" }; Set-BtnStyle $b2 $(if ($ask) { 'danger' } else { 'link' })
+        $b1.Top = $tx.Bottom + (S 16); $b2.Top = $b1.Top
+        $b2.Width = [System.Windows.Forms.TextRenderer]::MeasureText($b2.Text, $b2.Font).Width + (S 30); $b2.Left = if ($ask) { S 24 } else { S 9 }; Set-Round $b2 8
+        $ic.ForeColor = if ($ask) { $C.Err } else { $C.Warn }
+        $D.Size = New-Object System.Drawing.Size((S $DW), ($b1.Bottom + (S 20)))
+        $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+        $D.Location = New-Object System.Drawing.Point(($wa.Left + ($wa.Width - $D.Width) / 2), ($wa.Top + ($wa.Height - $D.Height) / 2))
+        Set-Round $D 18; $D.Invalidate(); $D.ActiveControl = $null
+    }
+    & $show 'ask'
+    $b1.Add_Click({ if ($script:PromptStep -eq 'confirm') { & $show 'ask' } else { $D.DialogResult = "OK"; $D.Close() } })
+    $b2.Add_Click({ if ($script:PromptStep -eq 'confirm') { $D.DialogResult = "Cancel"; $D.Close() } else { & $show 'confirm' } })
     $r = $D.ShowDialog()
     $D.Dispose()
-    return ($r -eq "OK")
+    return ($r -ne "Cancel" -or $script:PromptStep -ne 'confirm')   # chiusa in altro modo (Alt+F4): non si cancella niente
 }
 
 # Utente standard: e' stato creato amministratore solo per il primo accesso (app e script). A fine giro (riuscito o
@@ -302,13 +367,47 @@ function Remove-DeployBase {
         if (-not $keep) { Remove-Item -LiteralPath $Base -Recurse -Force -ErrorAction SilentlyContinue }
         # Script del primo avvio (SetupComplete di OSDCloud e DeployBench): servono una volta sola
         Remove-Item "$env:SystemRoot\Setup\Scripts" -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not $keep -and (Test-Path -LiteralPath $Base)) { Register-BootCleanup }   # file ancora in uso
     } catch {}
+}
+# Quello che adesso e' in uso (Windows Update in corso, log aperti) lo toglie un'attivita' al prossimo avvio, che poi
+# cancella se stessa. Il comando e' dentro l'attivita': non resta nessun file.
+function Register-BootCleanup {
+    try {
+        $c = @'
+$b = 'C:\OSDCloud'; $keep = [bool](Get-ScheduledTask -TaskName 'OSDCloud-AutopilotUpload' -ErrorAction SilentlyContinue)
+'OSDCloud-Finish', 'OSDCloud-InstallApps' | ForEach-Object { Unregister-ScheduledTask -TaskName $_ -Confirm:$false -ErrorAction SilentlyContinue }
+Get-ChildItem $b -Force -ErrorAction SilentlyContinue | Where-Object { -not ($keep -and $_.Name -eq 'Autopilot') } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+if (-not $keep) { Remove-Item $b -Recurse -Force -ErrorAction SilentlyContinue }
+Remove-Item "$env:SystemRoot\Setup\Scripts" -Recurse -Force -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName 'OSDCloud-Cleanup' -Confirm:$false
+'@
+        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument (Get-PsArgs $c)
+        Register-ScheduledTask -TaskName 'OSDCloud-Cleanup' -Action $act -Trigger (New-ScheduledTaskTrigger -AtStartup) -User 'SYSTEM' -RunLevel Highest -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) -Force | Out-Null
+    } catch { Write-Host "Cleanup at the next start not registered: $($_.Exception.Message)" }
+}
+# Windows Update in background (attivita' OSDCloud-Finish). Segno rimasto da un'attivita' gia' chiusa = non conta
+function Test-WuRunning {
+    if (-not (Test-Path "$Base\WindowsUpdate.running")) { return $false }
+    $k = Get-ScheduledTask -TaskName 'OSDCloud-Finish' -ErrorAction SilentlyContinue
+    return (-not $k -or $k.State -eq 'Running')
+}
+# Pulsante "Rimuovi tutto" del riepilogo: pulizia subito, senza riprovare e senza aspettare il prossimo accesso
+function Invoke-CleanNow {
+    Write-Host 'The user chose to remove everything now: full cleanup.'
+    Invoke-StudioDemote
+    Remove-DeployLeftovers
+    try { Stop-Transcript | Out-Null } catch {}
+    Save-DeployLogs
+    if (Test-WuRunning) { Register-BootCleanup } else { Remove-DeployBase }
+    $script:WipeBase = $false; $script:Cleaned = $true
 }
 
 # ===================== Installazione =====================
 $Apps   = "$Base\Apps"
 $Cache  = "$Base\Selection"
 $Failed = @()
+$script:FailWhy = @{}   # nome -> motivo, mostrato accanto
 $script:Notes = @()   # avvisi da mostrare nel riepilogo che non richiedono un nuovo tentativo
 $script:Total = 1
 # Stato fra un accesso e l'altro: cosa e' fallito e cosa e' gia' fatto (non si rifa')
@@ -334,6 +433,18 @@ function Wait-Proc($P, [int]$TimeoutMin) {
     $P.WaitForExit()
     return $false
 }
+
+# Ultime righe dell'output di uno script nel log. Via le barre di avanzamento.
+function Write-ProcOutput([string[]]$Files) {
+    foreach ($f in $Files) {
+        if (-not (Test-Path -LiteralPath $f)) { continue }
+        $txt = [string](Get-Content -LiteralPath $f -Raw -Encoding Oem -ErrorAction SilentlyContinue)
+        $lines = @($txt -split "[`r`n]+" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -match '[A-Za-z0-9]' -and $_ -notmatch '^\s*[^\sA-Za-z0-9\[(]{3,}\s+[\d.,]+\s*([KMG]?B\b|%)' } | Select-Object -Last 40)
+        if ($lines.Count) { Write-Host (($lines | ForEach-Object { "  | $_" }) -join "`r`n") }
+        Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+    }
+}
+function Get-PsArgs([string]$Script) { '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script)) }
 
 # Script del desktop che restano attivi mentre si installano le app (Condizione: "Non aspettare che finisca"):
 # si chiudono quando app, script e passi sono finiti. Usciti prima con un errore = non riusciti.
@@ -366,7 +477,7 @@ function Invoke-Step {
     param(
         [string]$Name, [string]$Check, [string]$Exec, [string]$Arguments = "",
         [int[]]$OkCodes = @(0,3010,1641), [string]$WorkDir = "",
-        [int]$TimeoutMin = 30, [switch]$SoftTimeout
+        [int]$TimeoutMin = 30, [switch]$SoftTimeout, [switch]$Capture   # -Capture: output dello script nel log
     )
     Write-Host "== $Name =="
     try {
@@ -374,10 +485,12 @@ function Invoke-Step {
         $Params = @{ FilePath = $Exec; PassThru = $true }
         if ($Arguments) { $Params.ArgumentList = $Arguments }
         if ($WorkDir)   { $Params.WorkingDirectory = $WorkDir }
+        if ($Capture)   { $o = Join-Path $env:TEMP ('app-' + [guid]::NewGuid().ToString('N')); $Params.RedirectStandardOutput = "$o.txt"; $Params.RedirectStandardError = "$o.err"; $Params.WindowStyle = 'Hidden' }
         # 1618 = un'altra installazione in corso (Windows Update, Office...): si riprova fino a 10 volte
         for ($try = 1; $try -le 10; $try++) {
             $P = Start-Process @Params
             $TimedOut = Wait-Proc $P $TimeoutMin
+            if ($Capture) { Write-ProcOutput "$o.txt", "$o.err" }
             if ($TimedOut -or $P.ExitCode -ne 1618 -or $try -eq 10) { break }
             Write-Host "$Name : another installation is running (1618), retry $($try + 1) in 30 s"
             Wait-Ms 30000
@@ -395,6 +508,7 @@ function Invoke-Step {
     }
     catch {
         Write-Host "ERROR $Name : $($_.Exception.Message)"
+        $script:FailWhy[$Name] = $_.Exception.Message
         $script:Failed += $Name
     }
 }
@@ -426,7 +540,7 @@ try {
         if (-not $prev.Count) { $prev = @(T "operazioni non completate") }
         Write-Host ("Previous run incomplete: " + ($prev -join "; "))
         $Form.Hide()
-        $retry = Show-IncompletePrompt $prev
+        $retry = Show-IncompletePrompt $prev $PrevState.Why
         if (-not $retry) {
             Write-Host "The user chose not to retry: full cleanup."
             Invoke-StudioDemote
@@ -700,7 +814,7 @@ try {
                 }
                 'ps1' {
                     $ws = if ($a.ShowWindow) { 'Normal' } else { 'Hidden' }   # colonna "Console": finestra di PowerShell visibile
-                    Invoke-Step $a.Name $FP "powershell.exe" ("-NoProfile $(if (-not $a.ShowWindow) { '-NonInteractive ' })-ExecutionPolicy Bypass -WindowStyle $ws -File `"" + $FP + '" ' + $AppArgs).Trim() -WorkDir $WD -TimeoutMin $T -SoftTimeout:([bool]$a.Soft)
+                    Invoke-Step $a.Name $FP "powershell.exe" -Capture:(-not $a.ShowWindow) ("-NoProfile $(if (-not $a.ShowWindow) { '-NonInteractive ' })-ExecutionPolicy Bypass -WindowStyle $ws -File `"" + $FP + '" ' + $AppArgs).Trim() -WorkDir $WD -TimeoutMin $T -SoftTimeout:([bool]$a.Soft)
                 }
                 'office' {
                     $Cfg = Join-Path $Apps ($a.Folder + "\configuration.xml")
@@ -803,7 +917,7 @@ Stop-BgScripts   # anche dopo un errore imprevisto o se la finestra e' stata chi
 
 # Qualcosa e' fallito: al prossimo accesso si chiede se riprovare (solo quello che manca) o rinunciare
 if ($Failed.Count -gt 0 -and -not $Demo -and -not $script:Abandoned) {
-    try { @{ Date = (Get-Date -Format s); Failed = @($Failed); Done = @($script:DoneKeys | Select-Object -Unique) } | ConvertTo-Json | Set-Content $StateFile -Encoding UTF8 } catch { Write-Host "State not saved: $_" }
+    try { @{ Date = (Get-Date -Format s); Failed = @($Failed); Why = $script:FailWhy; Done = @($script:DoneKeys | Select-Object -Unique) } | ConvertTo-Json | Set-Content $StateFile -Encoding UTF8 } catch { Write-Host "State not saved: $_" }
 }
 # ===================== Riepilogo finale (nella stessa finestra) =====================
 try {
@@ -816,55 +930,87 @@ try {
     } catch {}
 
     $Footer.Visible = $false
-    Set-Progress 1
-    if ($Failed.Count -gt 0) {
-        $nt = if ($script:Notes.Count) { "`r`n" + (T "Da controllare:") + " " + ($script:Notes -join ", ") } else { '' }
-        Set-Status (T "Completato con errori") (((T "Non riuscito: {0}") -f ($Failed -join ", ")) + $nt + "`r`n" + (T "Al prossimo accesso potrai riprovare o rinunciare.") + "`r`n" + ((T "Log: {0}") -f $Log)) $G.Warn $C.Warn
-        $Fill.BackColor = $C.Warn
-        $Title.Text = T "Configurazione incompleta"
+    # Contenuto della finestra nel riepilogo: titolo, righe, testo, log e pulsanti (testo, scelta, stile); l'altezza segue
+    $script:Card = $null
+    function Set-View($Glyph, $Color, [string]$TitleText, $Rows, [string]$Text, [string]$LogFile, $Left, $Right) {
+        $script:Indet = $false
+        $Track.Visible = $false; $Pct.Visible = $false; $Step.Visible = $false
+        if ($script:Card) { $Form.Controls.Remove($script:Card); $script:Card.Dispose(); $script:Card = $null }
+        $Title.Text = $TitleText; $Icon.Text = $Glyph; $Icon.ForeColor = $Color
+        $y = S 74
+        $Rows = @($Rows | Where-Object { $_ })   # @($null) conta una voce
+        if ($Rows.Count) { $script:Card = New-Card $Form 20 74 ($W - 40) $Rows; $y = $script:Card.Bottom + (S 12) }
+        $Detail.Text = $Text; $Detail.Top = $y; $Detail.Height = [math]::Min([int]([System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height * 0.5), (Get-TextHeight $Detail)); $y = $Detail.Bottom
+        $script:LogShown = $LogFile; $LogLink.Visible = [bool]$LogFile
+        if ($LogFile) { $LogLink.Top = $y + (S 2); $y = $LogLink.Bottom }
+        $y += S 14
+        foreach ($b in $BtnMain, $BtnClose, $BtnClean) { $b.Visible = $false }
+        $place = { param($b, $d) $b.Text = $d[0]; $b.Tag = $d[1]; Set-BtnStyle $b $d[2]; $b.Top = $y
+            $b.Width = [math]::Max((S 96), [System.Windows.Forms.TextRenderer]::MeasureText($b.Text, $b.Font).Width + (S 30)); Set-Round $b 8; $b.Visible = $true }
+        $x = S ($W - 20); $k = 0
+        foreach ($d in @($Right | Where-Object { $_ })) { $b = @($BtnMain, $BtnClose)[$k++]; & $place $b $d; $x -= $b.Width; $b.Left = $x; $x -= S 10 }
+        if ($Left) { & $place $BtnClean $Left; $BtnClean.Left = if ($Left[2] -eq 'link') { S 5 } else { S 20 } }   # il testo rosso resta allineato al resto
+        $Form.Height = $y + $BtnMain.Height + (S 18)
+        $Form.ActiveControl = $null   # niente bordo bianco, e un Invio premuto per caso non riavvia
+        Set-Round $Form 18; Set-Corner; $Form.Invalidate()
+        $script:Choice = $null; Pump
     }
-    else {
-        $msg = T "Tutte le applicazioni sono installate. Puoi togliere la chiavetta."
-        if ($PendingName) { $msg = T "Applicazioni installate. Riavvia per applicare il nome del computer." }
-        if ($script:RebootFor.Count) { $msg = (T "Applicazioni installate. Riavvia per completare: {0}") -f ($script:RebootFor -join ', ') }
-        if ($script:Notes.Count) { $msg += "`r`n`r`n" + (T "Da controllare:") + "`r`n- " + ($script:Notes -join "`r`n- ") + "`r`n" + ((T "Log: {0}") -f $Log) }
-        Set-Status (T "Fatto!") $msg $G.Check $C.Ok
-        $Fill.BackColor = $C.Ok
-        $Title.Text = T "PC pronto"
+    function Wait-Choice { while (-not $script:Choice -and $Form.Visible) { Pump; Start-Sleep -Milliseconds 40 } }
+
+    $restart = @((T "Riavvia ora"), 'reboot', 'primary'); $close = @((T "Chiudi"), 'close', 'normal')
+    $rows = @($Failed | ForEach-Object { @{ Kind = 'fail'; Text = $_; Why = $script:FailWhy[[string]$_] } })
+    $rows += @($script:RebootFor | ForEach-Object { @{ Kind = 'wait'; Text = $_; Why = T "si completa al riavvio" } })
+    $rows += @($script:Notes | ForEach-Object { @{ Kind = 'note'; Text = $_ } })
+    $showSummary = {
+        if ($Failed.Count -gt 0) {
+            Set-View $G.Warn $C.Warn (T "Configurazione incompleta") $rows (T "Al prossimo accesso potrai riprovare quello che manca.") $Log @((T "Rimuovi tutto"), 'clean', 'link') @($restart, $close)
+        } else {
+            $msg = if ($PendingName) { T "Applicazioni installate. Riavvia per applicare il nome del computer." }
+                   elseif ($script:RebootFor.Count) { T "Applicazioni installate. Riavvia per completare." }
+                   else { T "Tutte le applicazioni sono installate. Puoi togliere la chiavetta." }
+            Set-View $G.Check $C.Ok (T "PC pronto") $rows $msg $(if ($script:Notes.Count) { $Log }) $null @($restart, $close)
+        }
     }
-    # Altezza secondo il testo: con molti errori e il percorso del log il riquadro fisso tagliava le ultime righe
-    $need = [System.Windows.Forms.TextRenderer]::MeasureText($Detail.Text, $Detail.Font, (New-Object System.Drawing.Size($Detail.Width, 0)), ([System.Windows.Forms.TextFormatFlags]::WordBreak -bor [System.Windows.Forms.TextFormatFlags]::TextBoxControl)).Height
-    $maxH = [int]([System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height * 0.6)
-    $Detail.Height = [math]::Min($maxH, [math]::Max((S 56), $need + (S 6)))
-    $Form.Height = $Detail.Top + $Detail.Height + (S 62)
-    $BtnMain.Top = $Form.ClientSize.Height - (S 48); $BtnClose.Top = $BtnMain.Top
-    Set-Round $Form 18
-    Set-Corner
-    $BtnMain.Visible = $true; $BtnClose.Visible = $true
-    $script:Choice = $null
-    $BtnMain.Add_Click({ $script:Choice = 'reboot' })
-    $BtnClose.Add_Click({ $script:Choice = 'close' })
     if (-not $Demo) { Save-DeployLogs }   # subito: se il PC viene riavviato dal menu Start i log non si perdono
+    & $showSummary
     if (-not (Test-Desk 'ProgressWindow')) { $script:Choice = 'close' } else { [System.Media.SystemSounds]::Asterisk.Play() }
-    while (-not $script:Choice -and $Form.Visible) { Pump; Start-Sleep -Milliseconds 40 }
-    if ($script:Choice -eq 'reboot') { $script:DoReboot = $true }
+    Wait-Choice
+    while ($script:Choice -eq 'clean') {
+        Set-View $G.Warn $C.Err (T "Rimuovere tutto?") $null (T $RemoveText) $null @((T "Si', rimuovi"), 'confirm', 'danger') @(, @((T "Annulla"), 'back', 'normal'))
+        Wait-Choice
+        if ($script:Choice -eq 'back') { & $showSummary; Wait-Choice }
+    }
+    if ($script:Choice -eq 'confirm') {
+        Set-View $G.Gear $C.Accent (T "Pulizia in corso...") $null (T "Cancello gli installer copiati e i file del deploy.") $null $null $null
+        Wait-Ms 300
+        if (-not $Demo) { Invoke-CleanNow }
+        Set-View $G.Check $C.Ok (T "Pulizia completata") @($rows | Where-Object { $_.Kind -eq 'wait' }) (T "Non verra' chiesto piu' nulla. Riavvia per finire la pulizia.") "$env:SystemRoot\Logs\DeployBench\Apps.log" $null @($restart, $close)
+        Wait-Choice
+    }
+    if ($script:Choice -eq 'reboot') {
+        $script:DoReboot = $true
+        # Windows Update in background: si aspetta (max 60 minuti) dicendolo, invece di sparire e riavviare molto dopo
+        if (-not $Demo -and (Test-WuRunning)) {
+            Set-View $G.Gear $C.Accent (T "Windows Update sta finendo") $null (T "Il PC si riavvia da solo appena ha finito.") $null $null @(, @((T "Riavvia subito"), 'force', 'normal'))
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            while (-not $script:Choice -and $Form.Visible -and $sw.Elapsed.TotalMinutes -lt 60 -and (Test-WuRunning)) { Wait-Ms 1000 }
+        }
+    }
 }
 finally {
     $Anim.Stop()
     $Form.Close()
     if (-not $Demo) {
-        Stop-Transcript | Out-Null
-        Save-DeployLogs
+        if (-not $script:Cleaned) { Stop-Transcript | Out-Null; Save-DeployLogs }
         if ($script:WipeBase) {
-            # Windows Update in background (Finish) usa C:\OSDCloud: si pulisce quando ha finito (max 60 minuti)
-            for ($i = 0; $i -lt 180 -and (Test-Path "$Base\WindowsUpdate.running"); $i++) { Start-Sleep 20 }
-            Remove-DeployBase
+            # Windows Update in background (Finish) usa C:\OSDCloud: si pulisce quando ha finito (max 60 minuti), oppure
+            # al prossimo avvio se il riavvio e' gia' stato scelto
+            if (-not $script:DoReboot) { for ($i = 0; $i -lt 180 -and (Test-WuRunning); $i++) { Start-Sleep 20 } }
+            if (Test-WuRunning) { Register-BootCleanup } else { Remove-DeployBase }
         }
     }
     $Mutex.ReleaseMutex()
 }
 if ($script:DoReboot -and -not $Demo) {
-    # Windows Update in background (Finish): aspetta che finisca prima di riavviare (max 60 minuti)
-    for ($i = 0; $i -lt 180 -and (Test-Path 'C:\OSDCloud\WindowsUpdate.running'); $i++) { Start-Sleep 20 }
     shutdown.exe /r /t 3 /c (T "Riavvio per completare la configurazione")
 }

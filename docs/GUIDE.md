@@ -466,6 +466,18 @@ deployment works, but USMT and captures need the stick or the deployment share.
 
 ![Done](images/14-done.jpg)
 
+If something failed, you can choose right away:
+
+![Setup incomplete](images/14b-remove-all.jpg)
+
+- **Remove all**: give up and clean up now, after a confirmation. It deletes the copied installers, the deployment files and the task, and asks
+  nothing more. The restart only removes the last files still in use.
+- **Restart now** or **Close**: at the next sign-in you can try again only what is missing.
+
+The list also shows the apps that complete after the restart: **Remove all** does not touch them.
+
+The reason of the error is in the log (**Open the log**): for apps that use a script, you also find what the script printed.
+
 **Keep the stick plugged in** until the apps are installed. Logs and user data are saved on it.
 
 ### What happens behind the scenes
@@ -479,8 +491,8 @@ deployment works, but USMT and captures need the stick or the deployment share.
    shows the progress window and installs the apps at the first sign-in.
    If something fails (an app, a Desktop script, a step), at the next sign-in a window lists what is missing and asks:
    **Try again** repeats only what failed (apps already installed and scripts already run are not repeated);
-   **No, remove all** deletes the copied installers, the deployment files and the task, and asks nothing more. The logs
-   in `C:\OSDCloud\Logs` stay.
+   **Remove all** asks for confirmation, deletes the copied installers, the deployment files and the task, and asks nothing more. The logs
+   stay in `C:\Windows\Logs\DeployBench`.
 6. The logs stay on the PC in `C:\Windows\Logs\DeployBench`. During the deployment DeployBench writes nothing to the stick,
    unless in **Create the ISO and test** you tick **During the deployment, write the logs to the USB stick** (then also in
    `OSDCloud\Logs\<PC name>` and `OSDCloudLogs\<serial>`).

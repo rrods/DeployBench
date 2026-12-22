@@ -245,9 +245,20 @@ try {
             else {
                 Write-Host "Windows Update: downloading $($col.Count) updates..."
                 $dl = $ses.CreateUpdateDownloader(); $dl.Updates = $col; [void]$dl.Download()
-                Write-Host "Windows Update: installing..."
-                $ins = $ses.CreateUpdateInstaller(); $ins.Updates = $col; $ir = $ins.Install()
-                Write-Host "Windows Update: result $($ir.ResultCode) (2 = succeeded), restart needed: $($ir.RebootRequired) ($([int]$sw.Elapsed.TotalMinutes) min)"
+                for ($n = 1; $n -le 2 -and $col.Count; $n++) {
+                    # Secondo giro solo per quelli falliti: durante il primo accesso si installano anche le app e
+                    # Windows Installer accetta un'installazione alla volta
+                    if ($n -eq 2) { Write-Host "Windows Update: retrying $($col.Count) in 5 minutes..."; Start-Sleep 300 }
+                    Write-Host "Windows Update: installing..."
+                    $ins = $ses.CreateUpdateInstaller(); $ins.Updates = $col; $ir = $ins.Install()
+                    $bad = New-Object -ComObject Microsoft.Update.UpdateColl
+                    for ($k = 0; $k -lt $col.Count; $k++) {
+                        $r = $ir.GetUpdateResult($k)
+                        if ($r.ResultCode -notin 2, 3) { Write-Host ("Windows Update: FAILED 0x{0:X8} {1}" -f $r.HResult, $col.Item($k).Title); [void]$bad.Add($col.Item($k)) }
+                    }
+                    Write-Host "Windows Update: $($col.Count - $bad.Count) of $($col.Count) installed, restart needed: $($ir.RebootRequired) ($([int]$sw.Elapsed.TotalMinutes) min)"
+                    $col = $bad
+                }
             }
         } catch { Write-Host "Windows Update: $($_.Exception.Message)" }
         finally { Remove-Item $WuMark -Force -ErrorAction SilentlyContinue }
