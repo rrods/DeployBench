@@ -1754,7 +1754,7 @@ function Get-StudioOrderText([string]$Order) {
 function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [switch]$WithOrder, [bool]$Console = $true, [string]$FilesDir = '', [bool]$NoWait = $false) {
     [xml]$x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  Title="DeployBench" Width="1040" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="CanResize" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13">
+  Title="DeployBench" Width="1060" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="CanResize" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13">
  <DockPanel>
  <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="18,10,18,14">
    <Button x:Name="CdOk" Content="OK" MinWidth="90" IsDefault="True" Margin="0,0,8,0"/>
@@ -1787,6 +1787,10 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
   <RadioButton x:Name="CdAdv" GroupName="cd" Content="Espressione PowerShell (avanzato):" Margin="0,0,0,4"/>
   <TextBox x:Name="CdExpr" FontFamily="Consolas" Margin="22,0,0,4" TextWrapping="Wrap"/>
   <TextBlock Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Variabili: $Apps, $Manufacturer, $Model, $Serial, $ComputerName. Esempio: $Apps -contains 'MobaXterm' -and $Manufacturer -like '*HP*'"/>
+  <CheckBox x:Name="CdConsole" Content="Mostra la finestra di PowerShell mentre lo script gira" Margin="0,12,0,2"/>
+  <TextBlock x:Name="CdConsoleTip" Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Senza spunta lo script gira senza console: le sue finestre si vedono lo stesso e l'output va in Apps.log."/>
+  <CheckBox x:Name="CdNoWait" Content="Non aspettare che lo script finisca" Margin="0,2,0,2"/>
+  <TextBlock x:Name="CdNoWaitTip" Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Per gli script che devono restare attivi durante l'installazione (es. tenere sveglio il PC): scegli anche Prima di tutte le app. Viene chiuso quando le app sono finite."/>
    </StackPanel>
    <StackPanel x:Name="CdRight" Grid.Column="1" Margin="20,0,0,0">
   <GroupBox x:Name="CdOrderBox" Header="Momento, rispetto alle app" Margin="0,0,0,8">
@@ -1798,10 +1802,6 @@ function Show-ConditionDialog([string]$What, [string]$Current, [string]$Order, [
     <TextBlock Style="{DynamicResource DialogHint}" Text="Se quell'app non viene installata (non scelta nel wizard), lo script parte dopo tutte le app."/>
    </StackPanel>
   </GroupBox>
-  <CheckBox x:Name="CdConsole" Content="Mostra la finestra di PowerShell mentre lo script gira" Margin="0,2,0,2"/>
-  <TextBlock x:Name="CdConsoleTip" Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Senza spunta lo script gira senza console: le sue finestre si vedono lo stesso e l'output va in Apps.log."/>
-  <CheckBox x:Name="CdNoWait" Content="Non aspettare che lo script finisca" Margin="0,2,0,2"/>
-  <TextBlock x:Name="CdNoWaitTip" Margin="22,0,0,8" Style="{DynamicResource DialogHint}" Text="Per gli script che devono restare attivi durante l'installazione (es. tenere sveglio il PC): scegli anche Prima di tutte le app. Viene chiuso quando le app sono finite."/>
   <GroupBox x:Name="CdFilesBox" Header="File allegati allo script" Margin="0,4,0,8">
    <StackPanel Margin="6,6,6,4">
     <DockPanel>
@@ -2351,6 +2351,82 @@ function Select-FromList([string]$Title, [string[]]$Items, [string[]]$Checked) {
     if ($all.IsChecked) { return '*' }
     (@($lb.Items | Where-Object { $_.IsChecked } | ForEach-Object { [string]$_.Content }) -join ';')
 }
+# Cartelle dei driver di un profilo: tutte, oppure quelle spuntate piu' quelle il cui nome segue una regola (*W10).
+# Stesso formato di sempre (valori separati da ;) e stesso confronto del wizard (Test-StudioMatch).
+# Restituisce il testo per la colonna Driver o $null se annullato
+function Show-DriverProfileDialog([string]$Name, [string]$Current) {
+    [xml]$x = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="DeployBench" Width="640" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="CanResize" ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13">
+ <DockPanel>
+ <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="18,10,18,14">
+   <Button x:Name="DpOk" Content="OK" MinWidth="90" IsDefault="True" Margin="0,0,8,0"/>
+   <Button x:Name="DpCancel" Content="Annulla" MinWidth="90" IsCancel="True"/>
+ </StackPanel>
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18,14,18,0">
+  <TextBlock x:Name="DpTitle" Style="{DynamicResource DialogTitle}" Margin="0,0,0,12"/>
+  <RadioButton x:Name="DpAll" GroupName="dp" Content="Tutte le cartelle" Margin="0,0,0,8"/>
+  <RadioButton x:Name="DpSome" GroupName="dp" Content="Solo queste:" Margin="0,0,0,8"/>
+  <StackPanel x:Name="DpPanel" Margin="22,0,0,10">
+   <TextBlock Text="Spunta le cartelle una per una" FontWeight="SemiBold" Margin="0,0,0,4"/>
+   <ListBox x:Name="DpList" Height="150"/>
+   <TextBlock Text="e/o scrivi una regola sul nome" FontWeight="SemiBold" Margin="0,12,0,4"/>
+   <TextBox x:Name="DpRule" FontFamily="Consolas"/>
+   <TextBlock Style="{DynamicResource DialogHint}" Margin="0,6,0,6" Text="L'asterisco sta per qualsiasi testo. Piu' regole si separano con ; (punto e virgola). Esempi:"/>
+   <Grid Margin="0,0,0,4">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+    <TextBlock Text="*W10" FontFamily="Consolas"/><TextBlock Grid.Column="1" Style="{DynamicResource DialogHint}" Text="le cartelle con il nome che finisce con W10"/>
+    <TextBlock Grid.Row="1" Text="*Latitude*" FontFamily="Consolas"/><TextBlock Grid.Row="1" Grid.Column="1" Style="{DynamicResource DialogHint}" Text="le cartelle che contengono Latitude"/>
+    <TextBlock Grid.Row="2" Text="HP" FontFamily="Consolas"/><TextBlock Grid.Row="2" Grid.Column="1" Style="{DynamicResource DialogHint}" Text="tutte le cartelle di quel produttore"/>
+   </Grid>
+   <TextBlock Style="{DynamicResource DialogHint}" Margin="0,4,0,0" Text="Una cartella aggiunta in futuro entra da sola nel profilo se segue la regola; altrimenti va spuntata qui."/>
+  </StackPanel>
+  <Border Background="{DynamicResource BrAccentLight}" CornerRadius="4" Padding="10,8" Margin="0,4,0,0"><TextBlock x:Name="DpPreview" TextWrapping="Wrap"/></Border>
+  <TextBlock Style="{DynamicResource DialogHint}" Margin="0,8,0,0" Text="Il profilo vale per le sequenze che lo usano: sceglilo in Sequenze di attivita', colonna Profilo driver."/>
+ </StackPanel></ScrollViewer>
+ </DockPanel>
+</Window>
+'@
+    $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
+    $c = @{}; foreach ($n in 'DpTitle', 'DpAll', 'DpSome', 'DpPanel', 'DpList', 'DpRule', 'DpPreview', 'DpOk') { $c[$n] = $w.FindName($n) }
+    Set-StudioDialogStyle $w $c.DpOk
+    $w.Owner = $Win; $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 20
+    Convert-StudioUiLanguage $w
+    $c.DpTitle.Text = (Tr 'Driver del profilo: {0}') -f $Name
+    $dirs = @(Get-StudioDriverFolders $script:Project.Workspace)
+    $cur = @($Current -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($d in $dirs) { $cb = New-Object System.Windows.Controls.CheckBox; $cb.Content = $d; $cb.Tag = $d; $cb.IsChecked = ($cur -contains $d); [void]$c.DpList.Items.Add($cb) }
+    if (-not $dirs.Count) { [void]$c.DpList.Items.Add((Tr 'Nessuna cartella nel progetto (pagina Driver).')) }
+    # Quello che non e' una cartella presente (regole, produttori, cartelle tolte) resta visibile nella regola
+    $c.DpRule.Text = @($cur | Where-Object { $_ -ne '*' -and $dirs -notcontains $_ }) -join '; '
+    if (-not $cur.Count -or $cur -contains '*') { $c.DpAll.IsChecked = $true; $c.DpRule.Text = '' } else { $c.DpSome.IsChecked = $true }
+    $build = {
+        if ($c.DpAll.IsChecked) { return '*' }
+        # ; separa i valori: in un nome di cartella diventa ? (un carattere qualsiasi)
+        $l = @($c.DpList.Items | Where-Object { $_ -is [System.Windows.Controls.CheckBox] -and $_.IsChecked } | ForEach-Object { ([string]$_.Tag).Replace(';', '?') })
+        $l += @($c.DpRule.Text -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        ($l | Select-Object -Unique) -join ';'
+    }.GetNewClosure()
+    $refresh = {
+        $on = [bool]$c.DpSome.IsChecked; $c.DpPanel.IsEnabled = $on; $c.DpPanel.Opacity = $(if ($on) { 1 } else { 0.45 })
+        $e = & $build
+        $hit = @(if ($e) { $dirs | Where-Object { Test-StudioMatch $_ $e } })
+        $c.DpPreview.Text = if (-not $e) { Tr 'Spunta almeno una cartella o scrivi una regola.' }
+            elseif (-not $hit.Count) { Tr 'Nessuna cartella corrisponde: il wizard non proporra'' driver.' }
+            else { ((Tr 'Il wizard vedra'' {0} cartelle su {1}:') -f $hit.Count, $dirs.Count) + "`n" + ((@($hit | Select-Object -First 8) | ForEach-Object { "  $_" }) -join "`n") + $(if ($hit.Count -gt 8) { "`n  ..." } else { '' }) }
+    }.GetNewClosure()
+    foreach ($rb in 'DpAll', 'DpSome') { $c[$rb].Add_Checked($refresh) }
+    foreach ($cb in @($c.DpList.Items | Where-Object { $_ -is [System.Windows.Controls.CheckBox] })) { $cb.Add_Checked($refresh); $cb.Add_Unchecked($refresh) }
+    $c.DpRule.Add_TextChanged($refresh)
+    $c.DpOk.Add_Click({
+        if (-not (& $build)) { [void][System.Windows.MessageBox]::Show($w, (Tr 'Spunta almeno una cartella o scrivi una regola.'), 'DeployBench'); return }
+        $w.DialogResult = $true
+    }.GetNewClosure())
+    & $refresh
+    if ($w.ShowDialog()) { return (& $build) }
+    $null
+}
 function Get-SelectedProfile { $rv = $UI.ProfGrid.SelectedItem; if ($rv -is [System.Data.DataRowView]) { $rv } else { Show-Msg 'Seleziona prima un profilo.' | Out-Null; $null } }
 $UI.ProfNew.Add_Click({ Invoke-Safe { Add-TableRow 'SelectionProfiles' @{ Name = (Tr "Profilo $($script:Tables.SelectionProfiles.Rows.Count + 1)"); Apps = '*'; Drivers = '*' }; Update-TsColumns } })
 $UI.ProfRemove.Add_Click({
@@ -2366,8 +2442,8 @@ $UI.ProfPickApps.Add_Click({ Invoke-Safe {
 } })
 $UI.ProfPickDrivers.Add_Click({ Invoke-Safe {
     $p = Get-SelectedProfile; if (-not $p) { return }
-    $dirs = @(Get-ChildItem (Join-Path $script:Project.Workspace 'Drivers') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
-    $r = Select-FromList "Driver del profilo $($p['Name'])" $dirs (([string]$p['Drivers']) -split ';')
+    $UI.ProfGrid.CommitEdit() | Out-Null
+    $r = Show-DriverProfileDialog ([string]$p['Name']) ([string]$p['Drivers'])
     if ($null -ne $r) { $p['Drivers'] = $r }
 } })
 

@@ -1208,7 +1208,7 @@
           <ScrollViewer x:Name="PgProfiles" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,18">
               <TextBlock Style="{StaticResource PageTitle}" Text="Profili di selezione"/>
-              <TextBlock Style="{StaticResource PageDesc}" Text="Come i Selection Profiles di MDT: gruppi di applicazioni e cartelle driver che una sequenza di attivita' puo' usare. Valori separati da punto e virgola, caratteri jolly ammessi (* = tutto). Applicazioni: Id del catalogo. Driver: nome della cartella in Drivers."/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="Come i Selection Profiles di MDT: un profilo dice quali applicazioni e quali driver puo' vedere una sequenza di attivita'. Crea il profilo, premi Scegli applicazioni... o Scegli driver..., poi selezionalo in Sequenze di attivita' (colonne Profilo app e Profilo driver). * = tutto. Esempio: driver diversi per Windows 10 e Windows 11 = due profili, con *W10 e *W11."/>
               <DataGrid x:Name="ProfGrid" Height="240" CanUserSortColumns="False">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="160"/>

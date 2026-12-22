@@ -236,7 +236,7 @@ function Resolve-StudioOS($Deploy, $Ts) {
 function Test-StudioMatch([string]$Name, [string]$Patterns) {
     if (-not $Patterns -or $Patterns.Trim() -eq '*') { return $true }
     # Un nome senza '\' (es. 'HP', come lo salva l'editor) vale per tutta la cartella del produttore: 'HP\*'
-    foreach ($p in ($Patterns -split ';')) { $p = $p.Trim(); if ($p -and ($Name -like $p -or ($Name.Contains('\') -and -not $p.Contains('\') -and $Name -like ($p + '\*')))) { return $true } }
+    foreach ($p in ($Patterns -split ';')) { $p = $p.Trim(); if ($p -and ($Name -eq $p -or $Name -like $p -or ($Name.Contains('\') -and -not $p.Contains('\') -and $Name -like ($p + '\*')))) { return $true } }
     return $false
 }
 function Get-StudioProfile($Deploy, [string]$Name) {

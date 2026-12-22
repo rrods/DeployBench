@@ -321,6 +321,10 @@ password in clear text on the stick, and djoin files contain the computer-accoun
 
 One standard sequence is already there. Most people never need more.
 
+**Sequence or profile?** The sequence is the installation you pick in the wizard. The
+[selection profile](#different-drivers-for-windows-10-and-windows-11) is a filter: it says which apps and drivers that
+sequence can see. On its own it does nothing: you choose it in the **App profile** and **Driver profile** columns.
+
 ### Scripts: run only in some cases (conditions)
 
 ![Condition](images/10b-condition.jpg)
@@ -494,6 +498,45 @@ ID** (the part **before** ` - `). After it you can write anything: the descripti
 | Lenovo | Machine type (first 4 characters of the model) | `Drivers\Lenovo\21C1 - ThinkPad T14 Gen 3` | `(Get-CimInstance Win32_ComputerSystem).Model` |
 | Microsoft and others | System SKU | `Drivers\Microsoft\Surface_Laptop_4_1952 - Surface Laptop 4` | `(Get-CimInstance Win32_ComputerSystem).SystemSKUNumber` |
 
+### Different drivers for Windows 10 and Windows 11
+
+Drivers exported from Windows 11 can contain parts that do not work on Windows 10, and the other way round. If you
+install both on the same model, keep two folders and let each task sequence see only its own.
+
+**1. Two folders per model.** Same ID, description ending with `W10` or `W11`:
+
+```
+Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W10
+Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W11
+```
+
+When you export or import drivers, type `W10` or `W11` at the end of the description. For a folder you already have,
+rename it in File Explorer and type the same name in the table on the **Drivers** page.
+
+**2. Two profiles.** On the **Selection Profiles** page press **New profile** and call them `Win10` and `Win11`.
+
+![Selection profiles](images/10d-selection-profiles.jpg)
+
+1. Each row is a **profile**: which applications and drivers a task sequence can see. `*` means all.
+2. **Choose drivers...** opens the folder choice for the selected profile.
+
+![Choose drivers](images/10e-choose-drivers.jpg)
+
+- **All folders**: no filter.
+- **Only these**: tick folders one by one, type a name rule, or both together. The asterisk stands for any text:
+  `*W10` = the name ends with W10, `*Latitude*` = it contains Latitude, `HP` = all HP folders. Separate several rules
+  with `;`.
+- The box at the bottom shows right away which folders the wizard will see.
+
+With a rule, folders you add later join the profile by themselves. Ticked folders have to be added one at a time.
+
+**3. Connect the profiles.** On the **Task Sequences** page choose `Win10` in the **Driver profile** column of the
+Windows 10 sequence, and `Win11` in the Windows 11 one. Then press **Save** and create the ISO again.
+
+In the wizard, pick the sequence and the right folder for that PC is selected by itself. If a model has no folder for that Windows, the
+wizard offers *No custom drivers*. Without profiles, with two folders that share an ID, the first in alphabetical order
+is offered.
+
 ### Find the model ID with IdentificaPC.exe
 
 **IdentificaPC.exe** is a small tool that comes with DeployBench. It tells you the model ID of a PC and the exact
@@ -592,7 +635,7 @@ Previous/next page, Refresh (F5), Save, Validate, Build, Help. **Save** (Ctrl+S)
 |---|---|
 | Import Operating System | *Operating Systems* > **Import from ISO...** / **Import WIM/ESD...** (**Windows Server** too), then **Read editions from files**: one row per index (file + edition). **Remove** takes the row off the list and asks whether to move the file to the Recycle Bin too; if another edition in the list uses it, the file stays. If it is the Windows chosen for the installation, it warns you first |
 | Task Sequences | *Task Sequences*: type Client/Server/Capture, operating system (imported or `project`), app/driver profiles, user data, domain; custom steps in the PreInstall, PostInstall, FirstBoot and Desktop phases with a PowerShell condition (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) and "continue on error". With more than one active sequence the wizard asks which to run |
-| Selection Profiles | *Selection Profiles*: app Ids and driver folders (wildcards, `;`) |
+| Selection Profiles | *Selection Profiles*: app Ids and driver folders, ticked or by name rule (wildcards, `;`), see [section 11](#different-drivers-for-windows-10-and-windows-11) |
 | Domain join (ZTIDomainJoin) | *Domain and user data*: credentials asked on the PC (UnattendedJoin) or offline with `djoin /provision` (one file per PC name in `Config\DomainJoin`) |
 | USMT (Refresh scenario) | offline scanstate in WinPE from the existing Windows into `OSDCloud\UserState\<serial>`, loadstate at first boot. Copy USMT from the ADK with the **Copy USMT from the ADK to the workspace** button |
 | Sysprep and Capture | a task sequence of type *Capture*: DISM captures the disk prepared with sysprep into `OSDCloud\Captures` |

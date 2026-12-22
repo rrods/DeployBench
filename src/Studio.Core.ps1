@@ -1,7 +1,7 @@
 # DeployBench - Core: modello del progetto, percorsi, prerequisiti.
 # Un "progetto" e' un workspace OSDCloud con dentro studio.json (come una deployment share MDT).
 
-$script:StudioVersion = '0.8.4'
+$script:StudioVersion = '0.8.5'
 # Versione del modulo OSD con cui questa versione di DeployBench e' stata provata: installata da 'Installa' in Prerequisiti
 $script:StudioOsdTested = '26.11.26.1'
 $script:StudioRoot    = Split-Path -Parent $PSScriptRoot
@@ -509,6 +509,10 @@ function Get-StudioOsProblems($Project) {
         elseif (-not $o.File -or -not (Test-Path -LiteralPath (Join-Path $ws $o.File) -PathType Leaf)) { (Tr "Sequenza '{0}': il file di {1} non esiste in questo percorso: {2}") -f $t.Name, $o.Name, (Join-Path $ws ([string]$o.File)) }
     }
 }
+# Cartelle dei driver per modello del progetto: "Produttore\Cartella", come le confronta il wizard con i profili
+function Get-StudioDriverFolders([string]$Workspace) {
+    foreach ($v in @(Get-ChildItem -LiteralPath (Join-Path $Workspace 'Drivers') -Directory -ErrorAction SilentlyContinue)) { foreach ($m in @(Get-ChildItem -LiteralPath $v.FullName -Directory -ErrorAction SilentlyContinue)) { "$($v.Name)\$($m.Name)" } }
+}
 function Test-StudioProject($Project) {
     $r = New-Object System.Collections.ArrayList
     function Add-R($lvl, $area, $msg) { [void]$r.Add([pscustomobject]@{ Livello = $lvl; Area = (Tr $area); Messaggio = (Tr $msg) }) }
@@ -565,6 +569,12 @@ function Test-StudioProject($Project) {
     foreach ($t in $tsOn) {
         if ($t.Type -ne 'Capture' -and $t.OS -and $t.OS -ne 'project' -and $osIds -notcontains $t.OS) { Add-R 'Errore' 'Sequenze di attivita' "$($t.Name): sistema operativo '$($t.OS)' non importato." }
         foreach ($pp in @($t.AppsProfile, $t.DriversProfile)) { if ($pp -and $profNames -notcontains $pp) { Add-R 'Errore' 'Sequenze di attivita' "$($t.Name): profilo di selezione '$pp' inesistente." } }
+        # Profilo driver che non lascia passare nessuna cartella: nel wizard resterebbe solo "nessun driver"
+        $dp = @($Project.SelectionProfiles | Where-Object { $_ -and $_.Name -eq $t.DriversProfile })[0]
+        if ($t.Type -ne 'Capture' -and $dp -and (Get-Command Test-StudioMatch -ErrorAction SilentlyContinue)) {
+            $df = @(Get-StudioDriverFolders $ws)
+            if ($df.Count -and -not @($df | Where-Object { Test-StudioMatch $_ ([string]$dp.Drivers) }).Count) { Add-R 'Avviso' 'Sequenze di attivita' "$($t.Name): nessuna cartella driver corrisponde al profilo '$($dp.Name)' ($($dp.Drivers))." }
+        }
         if ($t.UserState -and -not (Test-Path "$ws\Tools\USMT\amd64\scanstate.exe")) { Add-R 'Errore' 'Dati utente' "$($t.Name): USMT non copiato nel workspace (pagina Dominio e dati utente)." }
         if ($t.DomainJoin -and $Project.DomainJoin.Mode -eq 'None') { Add-R 'Errore' 'Dominio' "$($t.Name): join al dominio richiesto ma modalita' 'Nessuno'." }
         if ($t.Type -eq 'Capture' -and $Project.WinPE.Startup.Mode -ne 'Studio') { Add-R 'Avviso' 'Sequenze di attivita' "$($t.Name): l'acquisizione funziona solo con l'avvio 'Wizard di DeployBench'." }

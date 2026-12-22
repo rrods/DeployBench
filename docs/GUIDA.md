@@ -327,6 +327,10 @@ la password del Wi-Fi in chiaro sulla chiavetta, e i file djoin contengono il se
 
 C'è già una sequenza standard. Quasi sempre non ne servono altre.
 
+**Sequenza o profilo?** La sequenza è l'installazione che scegli nel wizard. Il [profilo di selezione](#driver-diversi-per-windows-10-e-windows-11)
+è un filtro: dice quali app e quali driver quella sequenza può vedere. Da solo non fa nulla: si sceglie nelle colonne
+**Profilo app** e **Profilo driver** della sequenza.
+
 ### Script: eseguire solo in certi casi (condizioni)
 
 ![Condizione](images/10b-condition.jpg)
@@ -499,6 +503,46 @@ Le cartelle si chiamano `Drivers\<Produttore>\<ID> - <descrizione>`. Il wizard s
 | Lenovo | machine type (prime 4 lettere del modello) | `Drivers\Lenovo\21C1 - ThinkPad T14 Gen 3` | `(Get-CimInstance Win32_ComputerSystem).Model` |
 | Microsoft e altri | System SKU | `Drivers\Microsoft\Surface_Laptop_4_1952 - Surface Laptop 4` | `(Get-CimInstance Win32_ComputerSystem).SystemSKUNumber` |
 
+### Driver diversi per Windows 10 e Windows 11
+
+I driver esportati da Windows 11 possono contenere parti che su Windows 10 non funzionano, e viceversa. Se installi
+entrambi sullo stesso modello, tieni due cartelle e fai vedere a ogni sequenza di attività solo la sua.
+
+**1. Due cartelle per modello.** Stesso ID, descrizione che finisce con `W10` o `W11`:
+
+```
+Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W10
+Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W11
+```
+
+Quando esporti o importi i driver scrivi `W10` o `W11` alla fine della descrizione. Per una cartella che hai già,
+rinominala in Esplora file e scrivi lo stesso nome nella tabella della pagina **Driver**.
+
+**2. Due profili.** Nella pagina **Profili di selezione** premi **Nuovo profilo** e chiamali `Win10` e `Win11`.
+
+![Profili di selezione](images/10d-selection-profiles.jpg)
+
+1. Ogni riga è un **profilo**: quali applicazioni e quali driver può vedere una sequenza. `*` vuol dire tutto.
+2. **Scegli driver...** apre la scelta delle cartelle per il profilo selezionato.
+
+![Scegli driver](images/10e-choose-drivers.jpg)
+
+- **Tutte le cartelle**: nessun filtro.
+- **Solo queste**: spunta le cartelle una per una, scrivi una regola sul nome, o tutte e due le cose insieme.
+  L'asterisco sta per qualsiasi testo: `*W10` = il nome finisce con W10, `*Latitude*` = contiene Latitude, `HP` = tutte
+  le cartelle HP. Più regole si separano con `;`.
+- Il riquadro in basso mostra subito quali cartelle vedrà il wizard.
+
+Con una regola, le cartelle che aggiungi in futuro entrano da sole nel profilo. Quelle spuntate a mano invece vanno
+aggiunte una alla volta.
+
+**3. Collega i profili.** Nella pagina **Sequenze di attività** scegli `Win10` nella colonna **Profilo driver** della
+sequenza di Windows 10, e `Win11` in quella di Windows 11. Poi premi **Salva** e ricrea l'ISO.
+
+Nel wizard scegli la sequenza e la cartella giusta per quel PC viene selezionata da sola. Se per un modello manca la cartella di quel
+Windows, il wizard propone *Nessun driver personalizzato*. Senza profili, con due cartelle con lo stesso ID, viene
+proposta la prima in ordine alfabetico.
+
 ### Trovare l'ID del modello con IdentificaPC.exe
 
 **IdentificaPC.exe** è un piccolo programma che arriva con DeployBench. Ti dice l'ID del modello di un PC e il nome
@@ -595,7 +639,7 @@ Pagina precedente/successiva, Aggiorna (F5), Salva, Verifica, Build, Guida. **Sa
 |---|---|
 | Import Operating System | *Sistemi operativi* > **Importa da ISO...** / **Importa WIM/ESD...** (anche **Windows Server**), poi **Leggi edizioni dai file**: una riga per indice (file + edizione). **Rimuovi** toglie la riga e chiede se spostare nel Cestino anche il file; se lo usa un'altra edizione in elenco, il file resta. Se è il Windows scelto per l'installazione, avvisa prima |
 | Task Sequences | *Sequenze di attività*: tipo Client/Server/Cattura, sistema operativo (importato o `project`), profili app/driver, dati utente, dominio; passi personalizzati nelle fasi PreInstall, PostInstall, FirstBoot, Desktop con condizione PowerShell (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) e "continua se errore". Con più sequenze attive il wizard chiede quale eseguire |
-| Selection Profiles | *Profili di selezione*: Id app e cartelle driver (jolly, `;`) |
+| Selection Profiles | *Profili di selezione*: Id app e cartelle driver, spuntate o con una regola sul nome (jolly, `;`), vedi [sezione 11](#driver-diversi-per-windows-10-e-windows-11) |
 | Domain join (ZTIDomainJoin) | *Dominio e dati utente*: credenziali chieste sul PC (UnattendedJoin) oppure offline con `djoin /provision` (un file per nome PC in `Config\DomainJoin`) |
 | USMT (scenario Refresh) | scanstate offline in WinPE dal Windows esistente in `OSDCloud\UserState\<seriale>`, loadstate al primo avvio. Copia USMT dall'ADK con il pulsante **Copia USMT dall'ADK nel workspace** |
 | Sysprep and Capture | sequenza di tipo *Cattura*: DISM cattura il disco preparato con sysprep in `OSDCloud\Captures` |
