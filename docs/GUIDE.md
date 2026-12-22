@@ -413,6 +413,9 @@ Go to **Create the ISO and test** (**Media** group), or click **Full build** in 
 3. **Rufus website** and **Open ISO folder** help you write the stick.
 4. **Create test VM** starts the ISO in a Hyper-V virtual machine. It is the fastest way to test your stick.
 
+If the Windows to install no longer exists (file moved or deleted), **Save** shows an error with the wrong path and the
+ISO is not created until you choose another one.
+
 **Build again after every change** to the project.
 
 ## 9. Write the USB stick

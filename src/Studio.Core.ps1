@@ -489,6 +489,25 @@ function Add-StudioRecent([string]$Workspace) {
 }
 
 # ---------------------------------------------------------------- Verifiche progetto
+# Windows che il wizard installerebbe ma che non c'e' piu': un messaggio (gia' tradotto) per ogni problema, niente se va
+# tutto bene. Salva lo segnala, la creazione dell'ISO si ferma. Conta solo cio' che le sequenze attive usano davvero.
+function Get-StudioOsProblems($Project) {
+    $mode = [string]$Project.WinPE.Startup.Mode
+    if ($mode -notin 'Studio', 'ZTI') { return }   # le altre modalita' non usano l'immagine del progetto
+    $ws = $Project.Workspace
+    $on = @($Project.TaskSequences | Where-Object { $_ -and $_.Enabled -and $mode -eq 'Studio' })   # ZTI non legge le sequenze
+    $ts = @($on | Where-Object { $_.Type -ne 'Capture' })
+    if ($Project.OS.Source -eq 'CustomWim' -and (-not $on.Count -or @($ts | Where-Object { -not $_.OS -or $_.OS -eq 'project' }).Count)) {
+        $f = [string]$Project.OS.CustomWim
+        if (-not $f) { Tr "Nessun Windows scelto per l'installazione." }
+        elseif (-not (Test-Path -LiteralPath (Join-Path $ws $f) -PathType Leaf)) { (Tr "Il Windows da installare non esiste piu' in questo percorso: {0}") -f (Join-Path $ws $f) }
+    }
+    foreach ($t in @($ts | Where-Object { $_.OS -and $_.OS -ne 'project' })) {
+        $o = @($Project.OperatingSystems | Where-Object { $_ -and $_.Id -eq $t.OS }) | Select-Object -First 1
+        if (-not $o) { (Tr "Sequenza '{0}': il sistema operativo {1} non e' piu' nell'elenco.") -f $t.Name, $t.OS }
+        elseif (-not $o.File -or -not (Test-Path -LiteralPath (Join-Path $ws $o.File) -PathType Leaf)) { (Tr "Sequenza '{0}': il file di {1} non esiste in questo percorso: {2}") -f $t.Name, $o.Name, (Join-Path $ws ([string]$o.File)) }
+    }
+}
 function Test-StudioProject($Project) {
     $r = New-Object System.Collections.ArrayList
     function Add-R($lvl, $area, $msg) { [void]$r.Add([pscustomobject]@{ Livello = $lvl; Area = (Tr $area); Messaggio = (Tr $msg) }) }

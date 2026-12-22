@@ -370,10 +370,20 @@ function Save-Project([switch]$Quiet) {
     return $true
 }
 
+# Errore se il Windows da installare non esiste: dice quale percorso non va e dove correggerlo. Vero se c'e' un problema.
+function Show-OsProblems([string]$Intro) {
+    $bad = @(Get-StudioOsProblems $script:Project)
+    if (-not $bad.Count) { return $false }
+    foreach ($b in $bad) { Write-Activity ((Tr 'ERRORE: {0}') -f $b) }
+    Show-Msg ((Tr $Intro) + "`n`n- " + ($bad -join "`n- ") + "`n`n" + (Tr "Scegli un Windows esistente in Sistemi operativi > Windows importato (o nella colonna Sistema operativo di Sequenze di attivita'), poi premi Salva.")) 'Error' | Out-Null
+    return $true
+}
+
 # Salva dell'utente (barra, menu, Ctrl+S): salva e porta subito le modifiche nel supporto (Config e Media\OSDCloud),
 # cosi' non serve una sincronizzazione a parte. I salvataggi automatici (-Quiet) non copiano nulla.
 function Save-ProjectAndSync {
     if (-not (Save-Project)) { return }
+    [void](Show-OsProblems "Progetto salvato, ma con questi errori il wizard non potra' installare Windows:")
     # Durante una build o un import i file sono in uso: la copia la fa il prossimo Salva (o la build)
     if ($script:Job -and -not $script:Job.Process.HasExited) { Write-Activity ((Tr "Supporto non aggiornato, operazione in corso: {0}. Salva di nuovo quando e' finita.") -f $script:Job.Name); return }
     Write-Activity (Tr "Aggiornamento del supporto: con file grandi puo' richiedere qualche minuto...")
@@ -702,6 +712,8 @@ function Start-ActionCore([string]$Action, [string]$Title, $Opt = @{}, [switch]$
     }
     if ($script:Project) {
         [void](Save-Project -Quiet)
+        # Azioni che creano l'ISO: senza il Windows da installare sarebbe un'ISO inutilizzabile
+        if ($Action -in 'Build', 'NewISO', 'EditWinPE' -and (Show-OsProblems "ISO non creata: il wizard non potrebbe installare Windows.")) { return }
         if (-not $NoSync -and $Action -notin 'InstallOSD', 'InstallADK', 'InstallPrereqs', 'EnableHyperV', 'InstallOSDCloud') {
             foreach ($l in (Sync-StudioWorkspace $script:Project)) { Write-Activity $l }; Update-AfterSync
         }

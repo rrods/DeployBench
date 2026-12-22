@@ -419,6 +419,9 @@ Vai su **Crea l'ISO e prova** (gruppo **Supporti**), oppure premi **Build comple
 3. **Sito di Rufus** e **Apri cartella dell'ISO** aiutano a scrivere la chiavetta.
 4. **Crea VM di test** avvia l'ISO in una macchina virtuale Hyper-V. È il modo più rapido per provare la chiavetta.
 
+Se il Windows da installare non esiste più (file spostato o eliminato), **Salva** mostra un errore con il percorso sbagliato
+e l'ISO non viene creata finché non ne scegli un altro.
+
 **Rifai la build dopo ogni modifica** al progetto.
 
 ## 9. Scrivere la chiavetta

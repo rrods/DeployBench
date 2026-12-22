@@ -1,5 +1,12 @@
 {
     "strings":  {
+                    "Nessun Windows scelto per l\u0027installazione.":  "No Windows chosen for the installation.",
+                    "Il Windows da installare non esiste piu\u0027 in questo percorso: {0}":  "The Windows to install no longer exists at this path: {0}",
+                    "Sequenza \u0027{0}\u0027: il sistema operativo {1} non e\u0027 piu\u0027 nell\u0027elenco.":  "Sequence \u0027{0}\u0027: operating system {1} is no longer in the list.",
+                    "Sequenza \u0027{0}\u0027: il file di {1} non esiste in questo percorso: {2}":  "Sequence \u0027{0}\u0027: the file of {1} does not exist at this path: {2}",
+                    "Progetto salvato, ma con questi errori il wizard non potra\u0027 installare Windows:":  "Project saved, but with these errors the wizard will not be able to install Windows:",
+                    "ISO non creata: il wizard non potrebbe installare Windows.":  "ISO not created: the wizard could not install Windows.",
+                    "Scegli un Windows esistente in Sistemi operativi > Windows importato (o nella colonna Sistema operativo di Sequenze di attivita\u0027), poi premi Salva.":  "Choose an existing Windows in Operating Systems > Imported Windows (or in the Operating system column of Task Sequences), then press Save.",
         "ATTENZIONE: fra questi c\u0027e\u0027 il Windows scelto per l\u0027installazione (immagine personalizzata). Con Si\u0027 dovrai sceglierne un altro in questa pagina.":  "WARNING: one of these is the Windows chosen for the installation (custom image). With Yes you will have to choose another one on this page.",
         "Supporto non aggiornato, operazione in corso: {0}. Salva di nuovo quando e\u0027 finita.":  "Media not updated, operation in progress: {0}. Save again when it is finished.",
         "Aggiornamento del supporto: con file grandi puo\u0027 richiedere qualche minuto...":  "Updating the media: with large files this can take a few minutes...",
