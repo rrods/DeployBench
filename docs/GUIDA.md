@@ -61,9 +61,10 @@ il .NET di Windows, senza scaricare nulla).
 **Senza installare:** avvia `DeployBench.ps1` (tasto destro > Esegui con PowerShell) e accetta il riavvio come
 amministratore. **Strumenti > Crea collegamenti (desktop e menu Start)** mette DeployBench sul desktop e nel menu Start.
 
-**Lingua:** menu **? > Lingua / Language** (Italiano o English). L'interfaccia di DeployBench cambia al riavvio.
+**Lingua:** DeployBench parte in inglese. Per l'italiano: menu **? > Language / Lingua** (Italiano o English). L'interfaccia di DeployBench cambia al riavvio.
 Anche il wizard in WinPE e la finestra delle app sulla chiavetta seguono la lingua di DeployBench: arriva sulla
 chiavetta con la successiva **Build completa** (o con **Salva**, che aggiorna subito `Media`).
+I log e i messaggi nella console delle operazioni sono sempre in inglese.
 
 ![Pagina iniziale](images/01-welcome.jpg)
 
@@ -219,6 +220,7 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
 1. **Carica catalogo**: i driver pack ufficiali di Dell, HP, Lenovo e Microsoft. Scegline uno e scaricalo.
 2. **Driver per modello**: una cartella per ogni modello di PC. Vedi la [sezione 11](#11-driver-per-ogni-modello-di-pc).
 3. **Esporta i driver di questo PC**: su un PC che funziona già, esporta i suoi driver con un clic.
+   I driver Microsoft restano fuori: Windows li rimette da solo. Sui Surface restano, perché lì sono i driver dell'hardware.
 4. **Rimuovi** toglie il modello dall'elenco e chiede se spostare nel Cestino anche la sua cartella del progetto: se resta, finisce ancora
    nell'ISO e il wizard può usarla.
 
@@ -515,7 +517,8 @@ Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W10
 Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W11
 ```
 
-Quando esporti o importi i driver scrivi `W10` o `W11` alla fine della descrizione. Per una cartella che hai già,
+Quando esporti i driver, `W10` o `W11` viene aggiunto da solo in base al Windows di quel PC; quando li importi, scrivilo tu
+alla fine della descrizione. Per una cartella che hai già,
 rinominala in Esplora file e scrivi lo stesso nome nella tabella della pagina **Driver**.
 
 **2. Due profili.** Nella pagina **Profili di selezione** premi **Nuovo profilo** e chiamali `Win10` e `Win11`.
@@ -558,6 +561,10 @@ esatto della cartella da usare per i suoi driver. Lo trovi:
    sotto mostra la cartella da creare nel progetto per i driver di quel modello.
 2. **Copia ID** e **Copia nome cartella** copiano il testo, così non devi scriverlo. **Salva .txt** salva tutti i
    dettagli in un file di testo accanto all'exe (sulla chiavetta), con il numero di serie come nome.
+3. **Salva i driver...** estrae i driver installati su quel PC, esclusi quelli Microsoft (tranne sui Surface). Ti chiede
+   dove salvarli, per esempio sulla chiavetta, e crea un file `.zip` con dentro
+   `Drivers\<produttore>\<ID> - <modello> W10` (o `W11`, secondo il Windows del PC).
+   Chiede i privilegi di amministratore e non funziona in WinPE, dove i driver del PC non sono installati.
 
 Mostra anche **numero di serie** e **UUID**, utili per l'inventario.
 
@@ -565,12 +572,14 @@ Mostra anche **numero di serie** e **UUID**, utili per l'inventario.
 
 1. Avvia **IdentificaPC.exe** su un PC di quel modello e premi **Copia nome cartella**.
 2. In DeployBench apri **Driver** e crea una cartella con quel nome in `Drivers\<produttore>`.
-   Oppure, su un PC di quel modello che funziona già, usa **Esporta i driver di questo PC** per farlo con un clic.
+   Oppure, se quel PC funziona già, premi **Salva i driver...** in IdentificaPC.exe, estrai lo zip
+   nella cartella del progetto e premi **Rileggi cartella Drivers** nella pagina **Driver**. Se DeployBench è
+   installato su quel PC, basta **Esporta i driver di questo PC**.
 3. Metti i driver (file `.inf`) nella cartella e rifai la **Build completa**.
 
 Da quel momento il wizard sceglie da solo questi driver su ogni PC di quel modello.
 
-Per gli script: `IdentificaPC.exe /text > pc.txt` scrive gli stessi dettagli come testo.
+Per gli script: `IdentificaPC.exe /text > pc.txt` scrive gli stessi dettagli come testo. Il programma è in inglese; con `/it` è in italiano.
 
 ### Altri modi per avere l'ID
 

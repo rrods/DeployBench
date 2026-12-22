@@ -32,7 +32,7 @@ if (-not $isAdmin -and -not $NoElevate) {
     # Migrazione dalle versioni con il vecchio nome (impostazioni e progetti recenti)
     $oldCfg = Join-Path $env:APPDATA 'OSDCloudStudio'; $newCfg = Join-Path $env:APPDATA 'DeployBench'
     if ((Test-Path $oldCfg) -and -not (Test-Path $newCfg)) { try { Copy-Item $oldCfg $newCfg -Recurse -ErrorAction Stop } catch {} }
-    $lang = if ((Get-UICulture).TwoLetterISOLanguageName -eq 'it') { 'it' } else { 'en' }; $sf = Join-Path $env:APPDATA 'DeployBench\settings.json'
+    $lang = 'en'; $sf = Join-Path $env:APPDATA 'DeployBench\settings.json'
     if (Test-Path $sf) { try { $sl = (Get-Content $sf -Raw | ConvertFrom-Json).Language; if ($sl) { $lang = $sl } } catch {} }
     $q = if ($lang -eq 'en') { "Administrator rights are required to create templates, workspaces, ISOs and USB sticks.`n`nRestart DeployBench as administrator?" } else { "Per creare template, workspace, ISO e chiavette servono i privilegi di amministratore.`n`nRiavviare DeployBench come amministratore?" }
     $r = [System.Windows.MessageBox]::Show($q, 'DeployBench', 'YesNoCancel', 'Question')
@@ -68,6 +68,6 @@ try {
     $msg = "$($_.Exception.Message)`r`n`r`n$($_.InvocationInfo.PositionMessage)"
     $log = Join-Path $env:TEMP 'DeployBench-avvio.log'
     try { Set-Content -LiteralPath $log -Value "$(Get-Date -Format s)`r`n$msg`r`n$($_.ScriptStackTrace)" -Encoding UTF8 } catch {}
-    try { Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show("DeployBench non e' riuscito ad avviarsi / failed to start:`r`n`r`n$msg`r`n`r`nLog: $log", 'DeployBench', 'OK', 'Error') } catch {}
+    try { Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show("DeployBench failed to start:`r`n`r`n$msg`r`n`r`nLog: $log", 'DeployBench', 'OK', 'Error') } catch {}
     exit 1
 }

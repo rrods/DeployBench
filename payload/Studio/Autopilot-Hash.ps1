@@ -31,16 +31,16 @@ if ($Export) {
         # formato accettato da Intune: intestazione e valori senza virgolette superflue
         $lines = @(($row.Keys -join ','), (($row.Values | ForEach-Object { [string]$_ }) -join ','))
         [IO.File]::WriteAllLines($csv, $lines, (New-Object Text.UTF8Encoding($false)))
-        Write-Host "Hash Autopilot salvato: $csv"
+        Write-Host "Autopilot hash saved: $csv"
         if (-not $Root -and (Get-Command Find-StudioRoot -ErrorAction SilentlyContinue)) { $Root = Find-StudioRoot }
         if (-not $Root -and (Test-Path "$Here\Studio.Common.ps1")) { . "$Here\Studio.Common.ps1"; $Root = Find-StudioRoot }
         if ($Root) {
             $u = Join-Path $Root 'OSDCloud\Autopilot'
             New-Item -ItemType Directory -Force $u | Out-Null
             Copy-Item $csv $u -Force
-            Write-Host "Copiato sulla chiavetta: $u"
-        } else { Write-Host 'Chiavetta non trovata: il CSV resta in C:\OSDCloud\Autopilot' }
-    } catch { Write-Host "ERRORE export hash: $($_.Exception.Message)" }
+            Write-Host "Copied to the USB stick: $u"
+        } else { Write-Host 'USB stick not found: the CSV stays in C:\OSDCloud\Autopilot' }
+    } catch { Write-Host "ERROR exporting the hash: $($_.Exception.Message)" }
 }
 
 $ExitCode = 0
@@ -52,10 +52,10 @@ if ($Upload) {
         while ($sw.Elapsed.TotalMinutes -lt 10) {
             try { $null = Invoke-WebRequest 'https://www.powershellgallery.com' -UseBasicParsing -Method Head -TimeoutSec 15; break } catch { Start-Sleep -Seconds 15 }
         }
-        if ($sw.Elapsed.TotalMinutes -ge 10) { throw "nessuna connessione a internet: nuovo tentativo al prossimo accesso" }
+        if ($sw.Elapsed.TotalMinutes -ge 10) { throw "no internet connection: it will retry at the next sign-in" }
         $script = Get-ChildItem 'C:\Program Files\WindowsPowerShell\Scripts\Get-WindowsAutopilotInfo.ps1' -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $script) {
-            Write-Host 'Installo Get-WindowsAutopilotInfo dalla PowerShell Gallery...'
+            Write-Host 'Installing Get-WindowsAutopilotInfo from the PowerShell Gallery...'
             if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue)) { Install-PackageProvider -Name NuGet -Force | Out-Null }
             Install-Script -Name Get-WindowsAutopilotInfo -Force -Scope AllUsers
             $script = Get-ChildItem 'C:\Program Files\WindowsPowerShell\Scripts\Get-WindowsAutopilotInfo.ps1' | Select-Object -First 1
@@ -63,11 +63,11 @@ if ($Upload) {
         $a = @{ Online = $true }
         if ($GroupTag) { $a.GroupTag = $GroupTag }
         if ($AssignedUser) { $a.AssignedUser = $AssignedUser }
-        Write-Host "Registrazione in Autopilot (accedi con un account che puo' registrare dispositivi)..." -ForegroundColor Cyan
+        Write-Host "Registering in Autopilot (sign in with an account that can register devices)..." -ForegroundColor Cyan
         $global:LASTEXITCODE = 0
         & $script.FullName @a
         if (-not $? -or $LASTEXITCODE) { $ExitCode = 1 }
-    } catch { Write-Host "ERRORE caricamento hash: $($_.Exception.Message)"; $ExitCode = 1 }
+    } catch { Write-Host "ERROR uploading the hash: $($_.Exception.Message)"; $ExitCode = 1 }
 }
 try { Stop-Transcript | Out-Null } catch {}
 exit $ExitCode

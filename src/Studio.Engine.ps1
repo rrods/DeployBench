@@ -13,7 +13,7 @@ function Get-StudioStartCommand($P) {
     $user = if ($P.Share.UserName) { " /user:$(([string]$P.Share.UserName) -replace "[' ]", '')" } else { '' }
     "`$x = Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path `$_.Root 'OSDCloud\Config\Studio\Start-Deploy.ps1' } | Where-Object { Test-Path `$_ } | Select-Object -First 1; " +
     "if (-not `$x) { Write-Host 'Deployment share $unc' -ForegroundColor Cyan; for (`$i = 0; `$i -lt 5 -and -not (Test-Path 'Z:\OSDCloud\Config\Studio\Start-Deploy.ps1'); `$i++) { net use Z: '$unc'$user /persistent:no }; `$x = 'Z:\OSDCloud\Config\Studio\Start-Deploy.ps1' }; " +
-    "if (Test-Path `$x) { & `$x } else { Write-Host 'Start-Deploy.ps1 non trovato' -ForegroundColor Red }"
+    "if (Test-Path `$x) { & `$x } else { Write-Host 'Start-Deploy.ps1 not found' -ForegroundColor Red }"
 }
 
 function ConvertTo-PSLiteral($Value) {
@@ -70,8 +70,8 @@ function Get-StudioTemplateCommand($P) {
 # Template + controllo: New-OSDCloudTemplate prosegue anche se i pacchetti WinPE dell'ADK non si applicano
 # (0x800f081e, ADK di versione diversa dall'immagine, tipicamente con WinRE) e il job risulterebbe riuscito.
 function Get-StudioTemplateJob($P) {
-    $cause = if ($P.Template.WinRE) { "Causa: con 'Usa WinRE' l'immagine e' il WinRE di questo PC, di versione diversa dall'ADK. Togli 'Usa WinRE' in Template WinPE e ricrea il template, oppure installa l'ADK della stessa versione del WinRE." }
-             else { "L'ADK e l'add-on WinPE devono avere la stessa versione: reinstallali entrambi." }
+    $cause = if ($P.Template.WinRE) { "Cause: with 'Use WinRE' the image is the WinRE of this PC, whose version differs from the ADK. Turn off 'Use WinRE' in WinPE template and create the template again, or install the ADK of the same version as WinRE." }
+             else { "The ADK and the WinPE add-on must have the same version: reinstall both." }
     $lines = @(
         '    $tplStart = Get-Date'
         '    ' + (Get-StudioTemplateCommand $P)
@@ -79,9 +79,9 @@ function Get-StudioTemplateJob($P) {
         '    if ($bad.Count) {'
         # boot.wim del template messo da parte: cosi' "Crea il template se manca" si riattiva da solo e
         # nessun workspace viene creato da un WinPE senza PowerShell
-        '        try { $tp = Get-OSDCloudTemplate; if ($tp -and (Test-Path "$tp\Media\sources\boot.wim")) { Move-Item "$tp\Media\sources\boot.wim" "$tp\Media\sources\boot.wim.non-valido" -Force; Write-Host "boot.wim del template rinominato in boot.wim.non-valido" -ForegroundColor Yellow } } catch {}'
+        '        try { $tp = Get-OSDCloudTemplate; if ($tp -and (Test-Path "$tp\Media\sources\boot.wim")) { Move-Item "$tp\Media\sources\boot.wim" "$tp\Media\sources\boot.wim.invalid" -Force; Write-Host "boot.wim of the template renamed to boot.wim.invalid" -ForegroundColor Yellow } } catch {}'
         '        $adk = (Get-ChildItem ''HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'' -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.DisplayName -match ''Assessment and Deployment Kit'' } | Select-Object -First 1).DisplayVersion'
-        "        throw (""`$(`$bad.Count) pacchetti WinPE dell'ADK (versione `$adk) non applicabili all'immagine (0x800f081e): il template NON e' utilizzabile (manca PowerShell). "" + $(ConvertTo-PSLiteral $cause))"
+        "        throw (""`$(`$bad.Count) WinPE packages of the ADK (version `$adk) cannot be applied to the image (0x800f081e): the template is NOT usable (PowerShell is missing). "" + $(ConvertTo-PSLiteral $cause))"
         '    }'
     )
     $lines -join "`r`n"
@@ -111,9 +111,9 @@ function Get-StudioMediaSets($P) {
 # Stessa copia dentro il job: alla prima Build il Media nasce durante il job, dopo la sincronizzazione dell'editor
 function Get-StudioMediaCopyLines($P) {
     $ws = $P.Workspace; $mo = Join-Path $ws 'Media\OSDCloud'
-    $l = @("    Write-Host 'Copia di configurazione e contenuti in Media\OSDCloud...' -ForegroundColor Cyan")
+    $l = @("    Write-Host 'Copying configuration and content to Media\OSDCloud...' -ForegroundColor Cyan")
     foreach ($d in (Get-StudioMediaSets $P)) {
-        $l += "    if (Test-Path $(ConvertTo-PSLiteral "$ws\$d")) { `$null = robocopy $(ConvertTo-PSLiteral "$ws\$d") $(ConvertTo-PSLiteral "$mo\$d") *.* /mir /ndl /njh /njs /np /r:1 /w:1; if (`$LASTEXITCODE -ge 8) { throw ""Copia di $d in Media\OSDCloud non riuscita (robocopy `$LASTEXITCODE)"" } }"
+        $l += "    if (Test-Path $(ConvertTo-PSLiteral "$ws\$d")) { `$null = robocopy $(ConvertTo-PSLiteral "$ws\$d") $(ConvertTo-PSLiteral "$mo\$d") *.* /mir /ndl /njh /njs /np /r:1 /w:1; if (`$LASTEXITCODE -ge 8) { throw ""Copy of $d to Media\OSDCloud failed (robocopy `$LASTEXITCODE)"" } }"
     }
     # IdentificaPC.exe nella radice del supporto (chiavetta): copiato da Config\Studio
     $l += "    if (Test-Path $(ConvertTo-PSLiteral "$ws\Config\Studio\IdentificaPC.exe")) { Copy-Item $(ConvertTo-PSLiteral "$ws\Config\Studio\IdentificaPC.exe") $(ConvertTo-PSLiteral "$ws\Media\IdentificaPC.exe") -Force }"
@@ -176,7 +176,7 @@ function Get-StudioWinPECommand($P) {
         "`$studioCd = @($((@($cd) | ForEach-Object { ConvertTo-PSLiteral ([string]$_) }) -join ','))"
         "if (`$studioCd -contains '*') { `$studioCd = @('Dell','HP','IntelNet','LenovoDock','Nutanix','Surface','USB','VMware','WiFi') }"
         "`$studioCdChk = @{ Dell = { Get-DellWinPEDriverPack }; HP = { Get-HpWinPEDriverPack }; IntelNet = { (Get-IntelEthernetDriverPack | Where-Object { `$_.OSArch -match 'x64' } | Select-Object -First 1).DriverUrl }; WiFi = { (Get-IntelWirelessDriverPack | Where-Object { `$_.OSArch -match 'x64' } | Select-Object -First 1).DriverUrl } }"
-        "`$studioCd = @(`$studioCd | Where-Object { if (-not `$studioCdChk.ContainsKey(`$_)) { `$true } else { `$u = try { & `$studioCdChk[`$_] 3>`$null } catch { `$null }; if (`"`$u`" -match '^https?://') { `$true } else { Write-Warning `"Driver WinPE `$_ non disponibili ora (catalogo del produttore offline): saltati`"; `$false } } })"
+        "`$studioCd = @(`$studioCd | Where-Object { if (-not `$studioCdChk.ContainsKey(`$_)) { `$true } else { `$u = try { & `$studioCdChk[`$_] 3>`$null } catch { `$null }; if (`"`$u`" -match '^https?://') { `$true } else { Write-Warning `"WinPE drivers `$_ not available now (manufacturer catalog offline): skipped`"; `$false } } })"
     )
     $cmd = (Format-StudioCommand 'Edit-OSDCloudWinPE' $h).Replace("'__STUDIOCD__'", '$studioCd')
     ($pre + $cmd) -join "`r`n    "
@@ -207,7 +207,7 @@ function Get-StudioIsoCommand($P) { "New-OSDCloudISO -WorkspacePath $(ConvertTo-
 # New-OSDCloudISO in caso di errore stampa solo un avviso e lascia l'ISO vecchia: si controlla la data
 function Get-StudioIsoCheck($P) {
     "    `$studioIso = Get-Item $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'OSDCloud.iso')) -ErrorAction SilentlyContinue`r`n" +
-    "    if (-not `$studioIso -or `$studioIso.LastWriteTime -lt `$StudioJobStart) { throw ""ISO non creata (OSDCloud.iso assente o vecchia): controlla gli avvisi sopra. Se l'ISO e' collegata a una VM, scollegala."" }`r`n" +
+    "    if (-not `$studioIso -or `$studioIso.LastWriteTime -lt `$StudioJobStart) { throw ""ISO not created (OSDCloud.iso missing or old): check the warnings above. If the ISO is attached to a VM, detach it."" }`r`n" +
     "    Write-Host (""ISO: {0} ({1:N1} GB)"" -f `$studioIso.FullName, (`$studioIso.Length / 1GB)) -ForegroundColor Green"
 }
 # Definizione di Get-StudioAdkStatus (Studio.Core) da mettere dentro i job, che girano in un processo separato
@@ -223,49 +223,49 @@ function Get-StudioAdkInstallScript {
     New-Item -ItemType Directory -Force $logDir | Out-Null
     Remove-Item "$logDir\adk*.log", "$logDir\winpe*.log" -Force -ErrorAction SilentlyContinue
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    # winget scrive spinner (- \ | /) e barre di avanzamento: nel registro diventerebbero una riga ciascuno
-    # (senza UTF-8 i caratteri delle barre diventano lettere a caso: si filtrano anche quelle e le righe "12 MB / 3 GB")
+    # winget writes spinners (- \ | /) and progress bars: in the log each one would become a line
+    # (without UTF-8 the bar characters turn into random letters: those are filtered too, with the "12 MB / 3 GB" lines)
     try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
     $wgClean = { process { $l = "$_".Trim(); if ($l -and $l -notmatch '^[-\\|/]+$' -and $l -notmatch '[\u2580-\u259F]|\u00D4\u00FB|\d+(\.\d+)?\s*[KMG]i?B\s*/\s*\d' ) { $l } } }
-    # Attende un processo mostrando ogni minuto che e' ancora in corso (l'add-on WinPE scarica ~3 GB senza scrivere nulla)
+    # Waits for a process and shows every minute that it is still running (the WinPE add-on downloads ~3 GB silently)
     function Wait-StudioProc($Proc, [string]$What) {
         $t0 = Get-Date
-        while (-not $Proc.WaitForExit(60000)) { Write-Host ("  {0}: ancora in corso ({1} min). E' normale: scarica e installa alcuni GB." -f $What, [int]((Get-Date) - $t0).TotalMinutes) }
+        while (-not $Proc.WaitForExit(60000)) { Write-Host ("  {0}: still running ({1} min). This is normal: it downloads and installs a few GB." -f $What, [int]((Get-Date) - $t0).TotalMinutes) }
         $Proc.WaitForExit(); $Proc.ExitCode
     }
-    # Download diretti Microsoft (pagina "Download and install the Windows ADK"), per build: usati senza winget
-    # o quando winget non ha la versione giusta (l'add-on WinPE in winget esiste solo dalla 26100).
+    # Direct Microsoft downloads ("Download and install the Windows ADK" page), by build: used without winget
+    # or when winget lacks the right version (the WinPE add-on is in winget only from 26100).
     $msLinks = [ordered]@{
         28000 = @(2337875, 2337681); 26100 = @(2289980, 2289981); 25398 = @(2243390, 2243391); 22621 = @(2196127, 2196224)
         20348 = @(2162950, 2163233); 19041 = @(2120254, 2120253); 17763 = @(2026036, 2022233)
     }
     $st = Get-StudioAdkStatus
     $hostB = $st.HostBuild
-    Write-Host ("DISM di questo Windows: build $hostB. ADK installato: " + $(if ($st.AdkBuild) { "$($st.AdkVersion), WinPE build $($st.PeBuild)" } else { 'nessuno' }))
+    Write-Host ("DISM of this Windows: build $hostB. Installed ADK: " + $(if ($st.AdkBuild) { "$($st.AdkVersion), WinPE build $($st.PeBuild)" } else { 'none' }))
 
     $wg = $null
     $wgCmd = Get-Command winget.exe -ErrorAction SilentlyContinue
-    if ($wgCmd) { try { $wv = [version](((& $wgCmd.Source --version) -replace '[^\d\.]', '')); if ($wv -ge [version]'1.6') { $wg = $wgCmd.Source } else { Write-Host "winget $wv troppo vecchio: uso il download diretto da Microsoft." } } catch {} }
-    else { Write-Host "winget non disponibile (Windows Server/LTSC o account diverso): uso il download diretto da Microsoft." }
+    if ($wgCmd) { try { $wv = [version](((& $wgCmd.Source --version) -replace '[^\d\.]', '')); if ($wv -ge [version]'1.6') { $wg = $wgCmd.Source } else { Write-Host "winget $wv is too old: using the direct download from Microsoft." } } catch {} }
+    else { Write-Host "winget not available (Windows Server/LTSC or different account): using the direct download from Microsoft." }
 
-    # Blocca l'ADK sulla build compatibile: un "winget upgrade --all" (o Intune/WAU) lo porterebbe a una build piu'
-    # nuova di Windows e tutte le build si fermerebbero. Restano possibili gli aggiornamenti della stessa build.
+    # Pins the ADK to the compatible build: a "winget upgrade --all" (or Intune/WAU) would move it to a build
+    # newer than Windows and every build would stop. Updates within the same build stay possible.
     function Set-AdkPin([int]$B) {
         if (-not $wg) { return }
         foreach ($id in 'Microsoft.WindowsADK', 'Microsoft.WindowsADK.WinPEAddon') {
             & $wg pin remove --id $id -e --source winget --disable-interactivity 2>$null | Out-Null
             & $wg pin add --id $id -e --source winget --version "10.1.$B.*" --accept-source-agreements --disable-interactivity 2>$null | Out-Null
         }
-        Write-Host "ADK bloccato in winget sulla build $B (winget pin): gli aggiornamenti automatici non lo cambiano."
+        Write-Host "ADK pinned in winget to build $B (winget pin): automatic updates do not change it."
     }
 
     if ($st.AdkBuild -and $st.PeBuild -and $st.Compatible) {
-        Write-Host "Windows ADK $($st.AdkVersion) e add-on WinPE gia' installati e compatibili con questo Windows." -ForegroundColor Green
+        Write-Host "Windows ADK $($st.AdkVersion) and WinPE add-on already installed and compatible with this Windows." -ForegroundColor Green
         Set-AdkPin $st.AdkBuild
-        $studioBrk = $false; break    # fine del job (esce dal ciclo del job senza segnalare errore)
+        $studioBrk = $false; break    # end of the job (leaves the job loop without an error)
     }
 
-    # 1. Scelta della versione PRIMA di toccare l'ADK installato: build <= DISM di Windows, ADK e WinPE della stessa build
+    # 1. Pick the version BEFORE touching the installed ADK: build <= DISM of Windows, ADK and WinPE of the same build
     function Get-WgVersions([string]$Id) { if (-not $wg) { return @() }; @(& $wg show --id $Id -e --versions --source winget --accept-source-agreements --disable-interactivity 2>$null | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' }) }
     $adkList = Get-WgVersions 'Microsoft.WindowsADK'
     $peList = Get-WgVersions 'Microsoft.WindowsADK.WinPEAddon'
@@ -273,83 +273,83 @@ function Get-StudioAdkInstallScript {
     $wantB = if ($keepAdk) { $st.AdkBuild } else { @($msLinks.Keys | Where-Object { $_ -le $hostB })[0] }
     $wgAdk = @($adkList | Where-Object { ([version]$_).Build -eq $wantB } | Sort-Object { [version]$_ } -Descending)
     $wgPe = @($peList | Where-Object { ([version]$_).Build -eq $wantB } | Sort-Object { [version]$_ } -Descending)
-    # stessa versione esatta per ADK e WinPE se possibile
+    # same exact version for ADK and WinPE if possible
     $pair = @($wgAdk | Where-Object { $wgPe -contains $_ })[0]
     $adkV = if ($pair) { $pair } else { $wgAdk[0] }
     $peV = if ($pair) { $pair } else { $wgPe[0] }
     $useWg = $wg -and $peV -and ($keepAdk -or $adkV)
-    if (-not $wantB) { throw "Nessuna versione di Windows ADK compatibile con questo Windows (DISM build $hostB)." }
-    if (-not $useWg -and -not $msLinks.Contains($wantB)) { throw "Windows ADK per la build $wantB non disponibile ne' in winget ne' tra i download Microsoft noti." }
-    Write-Host ("Versione scelta: build $wantB " + $(if ($useWg) { "via winget (ADK $(if ($keepAdk) { 'gia'' presente' } else { $adkV }), WinPE $peV)" } else { "via download diretto Microsoft" }))
+    if (-not $wantB) { throw "No Windows ADK version is compatible with this Windows (DISM build $hostB)." }
+    if (-not $useWg -and -not $msLinks.Contains($wantB)) { throw "Windows ADK for build $wantB is not in winget nor among the known Microsoft downloads." }
+    Write-Host ("Chosen version: build $wantB " + $(if ($useWg) { "via winget (ADK $(if ($keepAdk) { 'already installed' } else { $adkV }), WinPE $peV)" } else { "via direct Microsoft download" }))
 
-    # 2. Download e verifica (solo download diretto): firma Microsoft valida e build attesa, PRIMA di disinstallare
+    # 2. Download and check (direct download only): valid Microsoft signature and expected build, BEFORE uninstalling
     $setup = @{}
     if (-not $useWg) {
         $dl = "$env:ProgramData\DeployBench\Setup\$wantB"; New-Item -ItemType Directory -Force $dl | Out-Null
         $files = [ordered]@{}; if (-not $keepAdk) { $files['adksetup.exe'] = $msLinks[$wantB][0] }; $files['adkwinpesetup.exe'] = $msLinks[$wantB][1]
         foreach ($f in $files.Keys) {
             $out = Join-Path $dl $f
-            Write-Host "Download di $f (build $wantB) da Microsoft..." -ForegroundColor Cyan
+            Write-Host "Downloading $f (build $wantB) from Microsoft..." -ForegroundColor Cyan
             try { Invoke-WebRequest "https://go.microsoft.com/fwlink/?linkid=$($files[$f])" -OutFile $out -UseBasicParsing -ErrorAction Stop }
-            catch { throw "Download di $f non riuscito: $($_.Exception.Message). Controlla la connessione/proxy o installa l'ADK build $wantB a mano." }
+            catch { throw "Download of $f failed: $($_.Exception.Message). Check the connection/proxy or install ADK build $wantB by hand." }
             $sig = Get-AuthenticodeSignature $out
-            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { Remove-Item $out -Force; throw "$f scaricato non ha una firma Microsoft valida: non lo eseguo." }
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { Remove-Item $out -Force; throw "The downloaded $f has no valid Microsoft signature: it will not be run." }
             $fb = (Get-Item $out).VersionInfo.FileBuildPart
-            if ($fb -ne $wantB) { Remove-Item $out -Force; throw "$f scaricato e' della build $fb invece di $wantB (il link Microsoft e' cambiato): installa l'ADK build $wantB a mano." }
+            if ($fb -ne $wantB) { Remove-Item $out -Force; throw "The downloaded $f is build $fb instead of $wantB (the Microsoft link has changed): install ADK build $wantB by hand." }
             $setup[$f] = $out
         }
     }
 
-    # 3. Disinstallazione di cio' che e' incompatibile (WinPE prima dell'ADK). Senza winget o se winget non lo trova:
-    #    il programma di installazione in cache (BundleCachePath), che non dipende dalla lingua di Windows.
+    # 3. Uninstall what is incompatible (WinPE before the ADK). Without winget, or if winget does not find it:
+    #    the cached installer (BundleCachePath), which does not depend on the Windows language.
     function Remove-AdkPart([string]$Id, [string]$Exe) {
         if ($wg) { & $wg uninstall --id $Id -e --source winget --accept-source-agreements --disable-interactivity 2>$null | & $wgClean | Out-Host }
         $keys = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
         foreach ($k in @(Get-ChildItem $keys -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object { $_.BundleCachePath -and (Split-Path $_.BundleCachePath -Leaf) -eq $Exe })) {
-            if (Test-Path $k.BundleCachePath) { Write-Host "Disinstallazione $Exe $($k.DisplayVersion)..."; Start-Process $k.BundleCachePath -ArgumentList '/uninstall /quiet /norestart' -Wait }
+            if (Test-Path $k.BundleCachePath) { Write-Host "Uninstalling $Exe $($k.DisplayVersion)..."; Start-Process $k.BundleCachePath -ArgumentList '/uninstall /quiet /norestart' -Wait }
         }
     }
     $peBad = $st.PeBuild -and ($st.PeBuild -gt $hostB -or $st.PeBuild -ne $wantB)
     if ($peBad -or ($st.AdkBuild -and -not $keepAdk)) {
-        Write-Host "Rimozione dell'ADK/WinPE non compatibile (prima l'add-on WinPE)." -ForegroundColor Yellow
+        Write-Host "Removing the incompatible ADK/WinPE (WinPE add-on first)." -ForegroundColor Yellow
         if ($wg) { foreach ($id in 'Microsoft.WindowsADK', 'Microsoft.WindowsADK.WinPEAddon') { & $wg pin remove --id $id -e --source winget --disable-interactivity 2>$null | Out-Null } }
         Remove-AdkPart 'Microsoft.WindowsADK.WinPEAddon' 'adkwinpesetup.exe'
         if (-not $keepAdk) { Remove-AdkPart 'Microsoft.WindowsADK' 'adksetup.exe' }
         $st = Get-StudioAdkStatus
-        if ($st.PeBuild -or (-not $keepAdk -and $st.AdkBuild)) { throw "Disinstallazione dell'ADK non riuscita: toglilo da Impostazioni > App (Windows Assessment and Deployment Kit e i suoi componenti WinPE), riavvia e riprova." }
+        if ($st.PeBuild -or (-not $keepAdk -and $st.AdkBuild)) { throw "ADK uninstall failed: remove it from Settings > Apps (Windows Assessment and Deployment Kit and its WinPE components), restart and try again." }
     }
 
-    # 4. Installazione
+    # 4. Installation
     if ($useWg) {
         $todo = @(); if (-not $keepAdk) { $todo += @{ Id = 'Microsoft.WindowsADK'; V = $adkV; Log = 'adk.log' } }; $todo += @{ Id = 'Microsoft.WindowsADK.WinPEAddon'; V = $peV; Log = 'winpe.log' }
         foreach ($pkg in $todo) {
-            Write-Host "`r`nInstallazione $($pkg.Id) $($pkg.V) (alcuni minuti)..." -ForegroundColor Cyan
+            Write-Host "`r`nInstalling $($pkg.Id) $($pkg.V) (a few minutes)..." -ForegroundColor Cyan
             $wOut = "$logDir\winget-$($pkg.Log)"
             $pr = Start-Process $wg -ArgumentList "install --id $($pkg.Id) -e --version $($pkg.V) --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity --log `"$logDir\$($pkg.Log)`"" -NoNewWindow -PassThru -RedirectStandardOutput $wOut
             $code = Wait-StudioProc $pr $pkg.Id
             if (Test-Path $wOut) { Get-Content $wOut -Encoding UTF8 | & $wgClean | Out-Host }
-            if ($code -ne 0) { Write-Host "winget: codice $code" -ForegroundColor Yellow }
+            if ($code -ne 0) { Write-Host "winget: code $code" -ForegroundColor Yellow }
         }
     } else {
         if ($setup['adksetup.exe']) {
-            Write-Host "`r`nInstallazione Windows ADK (Deployment Tools e USMT, alcuni minuti)..." -ForegroundColor Cyan
+            Write-Host "`r`nInstalling Windows ADK (Deployment Tools and USMT, a few minutes)..." -ForegroundColor Cyan
             $pr = Start-Process $setup['adksetup.exe'] -ArgumentList "/quiet /norestart /ceip off /features OptionId.DeploymentTools OptionId.UserStateMigrationTool /log `"$logDir\adk.log`"" -PassThru
-            $code = Wait-StudioProc $pr 'Windows ADK'; if ($code -notin 0, 3010, 1641) { Write-Host "adksetup: codice $code" -ForegroundColor Yellow }
+            $code = Wait-StudioProc $pr 'Windows ADK'; if ($code -notin 0, 3010, 1641) { Write-Host "adksetup: code $code" -ForegroundColor Yellow }
         }
-        Write-Host "`r`nInstallazione add-on WinPE (alcuni minuti)..." -ForegroundColor Cyan
+        Write-Host "`r`nInstalling the WinPE add-on (a few minutes)..." -ForegroundColor Cyan
         $pr = Start-Process $setup['adkwinpesetup.exe'] -ArgumentList "/quiet /norestart /ceip off /features OptionId.WindowsPreinstallationEnvironment /log `"$logDir\winpe.log`"" -PassThru
-        $code = Wait-StudioProc $pr 'Add-on WinPE'; if ($code -notin 0, 3010, 1641) { Write-Host "adkwinpesetup: codice $code" -ForegroundColor Yellow }
+        $code = Wait-StudioProc $pr 'WinPE add-on'; if ($code -notin 0, 3010, 1641) { Write-Host "adkwinpesetup: code $code" -ForegroundColor Yellow }
     }
 
-    # 5. Verifica e blocco della versione
+    # 5. Check and pin the version
     $st = Get-StudioAdkStatus
     if ($st.AdkBuild -and $st.PeBuild -and $st.Compatible) {
-        Write-Host "Windows ADK $($st.AdkVersion) e add-on WinPE installati (compatibili con questo Windows)." -ForegroundColor Green
+        Write-Host "Windows ADK $($st.AdkVersion) and WinPE add-on installed (compatible with this Windows)." -ForegroundColor Green
         Set-AdkPin $st.AdkBuild
     }
     elseif (Select-String -Path "$logDir\adk*.log", "$logDir\winpe*.log" -Pattern '0x80070005' -Quiet -ErrorAction SilentlyContinue) {
-        throw "Installazione bloccata da componenti dell'ADK precedente ancora in uso (accesso negato). Riavvia il PC e premi di nuovo 'Installa Windows ADK'."
-    } else { throw "Installazione incompleta (ADK build $($st.AdkBuild), WinPE build $($st.PeBuild)). Log in $logDir" }
+        throw "Installation blocked by parts of the previous ADK still in use (access denied). Restart the PC and press 'Install Windows ADK' again."
+    } else { throw "Installation incomplete (ADK build $($st.AdkBuild), WinPE build $($st.PeBuild)). Log in $logDir" }
 '@
 }
 
@@ -357,8 +357,8 @@ function Get-StudioAdkInstallScript {
 function Get-StudioAdkGuard {
     (Get-StudioAdkStatusText) + "`r`n" + @'
     $studioAdk = Get-StudioAdkStatus
-    if (-not $studioAdk.Compatible) { throw ("Windows ADK $($studioAdk.AdkVersion) (WinPE build $($studioAdk.PeBuild)) e' piu' nuovo del DISM di questo Windows (build $($studioAdk.HostBuild)): " + "modificandolo WinPE perde i suoi driver di avvio e la chiavetta non parte (0xc000000f). In Prerequisiti premi 'Installa Windows ADK': installa la versione compatibile.") }
-    # boot.wim creato con un ADK piu' nuovo di Windows (template o workspace di prima)
+    if (-not $studioAdk.Compatible) { throw ("Windows ADK $($studioAdk.AdkVersion) (WinPE build $($studioAdk.PeBuild)) is newer than the DISM of this Windows (build $($studioAdk.HostBuild)): " + "if modified, WinPE loses its boot drivers and the stick does not start (0xc000000f). In Prerequisites press 'Install Windows ADK': it installs the compatible version.") }
+    # boot.wim made with an ADK newer than Windows (earlier template or workspace)
     function Test-StudioWimTooNew([string]$Path) { if (-not (Test-Path $Path)) { return $false }; (Get-StudioWimBuild $Path) -gt $studioAdk.HostBuild }
 '@
 }
@@ -367,7 +367,7 @@ function Get-StudioAdkGuard {
 # build. Con un ADK piu' nuovo di Windows, aggiungendo driver spariscono quelli di avvio di WinPE e la chiavetta si
 # ferma con 0xc000000f. Riferimento: il boot.wim del template (workspace creato dal template) oppure il boot.wim del
 # workspace prima di Edit-OSDCloudWinPE. Nessun accesso al registro dell'immagine. Se manca qualcosa le ISO vengono
-# rinominate in .non-valida e il job fallisce.
+# rinominate in .invalid e il job fallisce.
 function Get-StudioPeSysFn {
     @'
     function Get-StudioPeSys([string]$Wim) {
@@ -391,8 +391,8 @@ function Get-StudioPeSnapshot($P) {
     try {
         `$studioTplWim = if ($(if ($P.WorkspaceSource.Mode -eq 'Template') { '$true' } else { '$false' })) { `$t = try { Get-OSDCloudTemplate 3>`$null } catch { `$null }; if (`$t) { Join-Path `$t 'Media\sources\boot.wim' } }
         if (`$studioTplWim -and (Test-Path `$studioTplWim)) { `$studioPeRef = Get-StudioPeSys `$studioTplWim; `$studioPeRefName = 'template' }
-        elseif (Test-Path $wim) { `$studioPeRef = Get-StudioPeSys $wim; `$studioPeRefName = 'WinPE prima della modifica' }
-    } catch { Write-Warning "Elenco driver di riferimento non letto: `$(`$_.Exception.Message)" }
+        elseif (Test-Path $wim) { `$studioPeRef = Get-StudioPeSys $wim; `$studioPeRefName = 'WinPE before the change' }
+    } catch { Write-Warning "Reference driver list not read: `$(`$_.Exception.Message)" }
 "@
 }
 function Get-StudioWinPECheck($P) {
@@ -400,15 +400,15 @@ function Get-StudioWinPECheck($P) {
     $ws = ConvertTo-PSLiteral $P.Workspace
     @"
     if (`$studioPeRef.Count) {
-        Write-Host 'Controllo del WinPE (driver di avvio)...' -ForegroundColor Cyan
+        Write-Host 'Checking WinPE (boot drivers)...' -ForegroundColor Cyan
         `$studioPeNow = Get-StudioPeSys $wim
         `$studioPeMiss = @(`$studioPeRef | Where-Object { `$studioPeNow -notcontains `$_ })
         if (`$studioPeMiss.Count) {
-            foreach (`$i in @(Get-ChildItem $ws -Filter *.iso -ErrorAction SilentlyContinue)) { Move-Item -LiteralPath `$i.FullName (`$i.FullName + '.non-valida') -Force }
-            throw ("WinPE rovinato: rispetto al `$studioPeRefName mancano `$(`$studioPeMiss.Count) driver (" + ((`$studioPeMiss | Select-Object -First 6) -join ', ') + "...). La chiavetta non partirebbe (0xc000000f): le ISO sono state rinominate in .non-valida. Di solito succede con un ADK piu' nuovo di Windows: controlla Prerequisiti e rifai la Build.")
+            foreach (`$i in @(Get-ChildItem $ws -Filter *.iso -ErrorAction SilentlyContinue)) { Move-Item -LiteralPath `$i.FullName (`$i.FullName + '.invalid') -Force }
+            throw ("WinPE damaged: compared with `$studioPeRefName, `$(`$studioPeMiss.Count) drivers are missing (" + ((`$studioPeMiss | Select-Object -First 6) -join ', ') + "...). The stick would not start (0xc000000f): the ISOs were renamed to .invalid. It usually happens with an ADK newer than Windows: check Prerequisites and build again.")
         }
-        Write-Host "WinPE controllato: `$(`$studioPeNow.Count) driver, nessuno perso rispetto al `$studioPeRefName." -ForegroundColor Green
-    } else { Write-Warning 'Controllo del WinPE saltato: elenco driver di riferimento non disponibile.' }
+        Write-Host "WinPE checked: `$(`$studioPeNow.Count) drivers, none lost compared with `$studioPeRefName." -ForegroundColor Green
+    } else { Write-Warning 'WinPE check skipped: reference driver list not available.' }
 "@
 }
 
@@ -418,9 +418,9 @@ function Get-StudioWsWimCheck($P) {
     $wim = ConvertTo-PSLiteral (Join-Path $P.Workspace 'Media\sources\boot.wim')
     @(
         "    if (Test-StudioWimTooNew $wim) {"
-        "        Write-Warning 'Il WinPE del workspace e'' stato creato con un ADK piu'' nuovo di questo Windows: lo riprendo dal template'"
+        "        Write-Warning 'The WinPE of the workspace was made with an ADK newer than this Windows: taking it again from the template'"
         ($(Get-StudioWorkspaceCommand $P) -split "`r?`n" | ForEach-Object { "        $_" }) -join "`r`n"
-        "        if (Test-StudioWimTooNew $wim) { throw 'Il WinPE del template e'' di una versione piu'' nuova di questo Windows: ricrealo (Build completa con il template) dopo aver installato l''ADK compatibile.' }"
+        "        if (Test-StudioWimTooNew $wim) { throw 'The WinPE of the template is newer than this Windows: create it again (Full build with the template) after installing the compatible ADK.' }"
         "    }"
     ) -join "`r`n"
 }
@@ -441,15 +441,15 @@ function Get-StudioVMCommand($P) {
 function Get-StudioPcIdExe {
     $src = Join-Path $script:StudioRoot 'tools\PcId.cs'
     if (-not (Test-Path $src)) { return $null }
+    $v4 = ((([string]$script:StudioVersion).Split('.') + @('0', '0', '0', '0'))[0..3]) -join '.'
     $dirs = @((Join-Path $env:ProgramData 'DeployBench\Bin'), (Join-Path $env:TEMP 'DeployBench\Bin'))
     foreach ($d in $dirs) {
         $exe = Join-Path $d 'IdentificaPC.exe'
-        if ((Test-Path $exe) -and (Get-Item $exe).LastWriteTime -ge (Get-Item $src).LastWriteTime) { return $exe }
+        if ((Test-Path $exe) -and (Get-Item $exe).LastWriteTime -ge (Get-Item $src).LastWriteTime -and (Get-Item $exe).VersionInfo.FileVersion -eq $v4) { return $exe }
     }
     $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
     if (-not (Test-Path $csc)) { return $null }
-    $v4 = ((([string]$script:StudioVersion).Split('.') + @('0', '0', '0', '0'))[0..3]) -join '.'
     $ico = Join-Path $script:StudioRoot 'assets\DeployBench.ico'
     foreach ($d in $dirs) {
         try {
@@ -631,7 +631,7 @@ function Sync-StudioWorkspace($P) {
             if (Test-Path "$mo\$d") { Remove-Item "$mo\$d" -Recurse -Force; [void]$log.Add("Media\OSDCloud\$d rimosso") }
         }
         if ($pcId) { Copy-Item $pcId "$media\IdentificaPC.exe" -Force }
-        if ($P.Media.WriteToUsb -and $P.Media.ExternalLogs) { New-Item -ItemType Directory -Force "$media\OSDCloudLogs" | Out-Null; Set-Content "$media\OSDCloudLogs\LEGGIMI.txt" 'Log dei PC per numero di serie (scritti in WinPE).' }
+        if ($P.Media.WriteToUsb -and $P.Media.ExternalLogs) { New-Item -ItemType Directory -Force "$media\OSDCloudLogs" | Out-Null; Set-Content "$media\OSDCloudLogs\README.txt" 'PC logs by serial number (written in WinPE).' }
         elseif (Test-Path "$media\OSDCloudLogs") { Remove-Item "$media\OSDCloudLogs" -Recurse -Force }
     }
     Export-StudioProject $P
@@ -644,8 +644,9 @@ function Get-StudioJobDir($P) { $d = Join-Path $P.Workspace 'Logs\Studio'; New-I
 # Avvia un job: Body e' codice PowerShell. Ritorna l'oggetto job (Process, Log, Name).
 function Start-StudioJob($P, [string]$Name, [string]$Body, [switch]$NeedsOSD, [switch]$KeepOpen) {
     $dir = if ($P -and $P.Workspace) { Get-StudioJobDir $P } else { $d = Join-Path $env:TEMP 'DeployBench'; New-Item -ItemType Directory -Force $d | Out-Null; $d }
+    $title = Tr $Name
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-    $safe = ($Name -replace '[^A-Za-z0-9]+', '-').Trim('-')
+    $safe = ($title -replace '[^A-Za-z0-9]+', '-').Trim('-')
     $script = Join-Path $dir "$stamp-$safe.ps1"
     $log = Join-Path $dir "$stamp-$safe.log"
     $done = "$log.exit"
@@ -653,35 +654,35 @@ function Start-StudioJob($P, [string]$Name, [string]$Body, [switch]$NeedsOSD, [s
     $text = @"
 `$ErrorActionPreference = 'Stop'
 `$ProgressPreference = 'SilentlyContinue'
-`$Host.UI.RawUI.WindowTitle = 'DeployBench - $($Name.Replace("'", "''"))'
+`$Host.UI.RawUI.WindowTitle = 'DeployBench - $($title.Replace("'", "''"))'
 Start-Transcript -LiteralPath '$($log.Replace("'", "''"))' -Force | Out-Null
 `$code = 0
 `$StudioJobStart = Get-Date
 try {
-    Write-Host '=== $($Name.Replace("'", "''")) ===' -ForegroundColor Cyan
+    Write-Host '=== $($title.Replace("'", "''")) ===' -ForegroundColor Cyan
     $pre
-    # Alcune funzioni di OSD si fermano con "Break" (ADK mancante, template assente, ISO non creata...): senza un
-    # ciclo intorno lo script finirebbe con codice 0 come se fosse riuscito. Il ciclo lo ferma e si segnala l'errore.
+    # Some OSD functions stop with "Break" (ADK missing, no template, ISO not created...): without a loop
+    # around them the script would end with code 0 as if it had worked. The loop catches it and reports the error.
     `$studioBrk = `$true
     foreach (`$studioOnce in 1) {
 $Body
         `$studioBrk = `$false
     }
-    if (`$studioBrk) { throw "OSD si e' interrotto prima della fine (vedi gli avvisi sopra): operazione NON completata." }
+    if (`$studioBrk) { throw "OSD stopped before the end (see the warnings above): operation NOT completed." }
     Write-Host ''
-    Write-Host 'Operazione completata.' -ForegroundColor Green
+    Write-Host 'Operation completed.' -ForegroundColor Green
 } catch {
     `$code = 1
     Write-Host ''
-    Write-Host ("ERRORE: " + `$_.Exception.Message) -ForegroundColor Red
+    Write-Host ("ERROR: " + `$_.Exception.Message) -ForegroundColor Red
     Write-Host `$_.ScriptStackTrace -ForegroundColor DarkGray
 } finally {
-    # Immagini WIM rimaste montate da un'operazione fallita: smontate senza salvare (altrimenti bloccano i giri dopo)
+    # WIM images left mounted by a failed operation: unmounted without saving (they would block the next runs)
     if (`$code -ne 0) {
         try {
             foreach (`$mi in @(Get-WindowsImage -Mounted -ErrorAction Stop)) {
                 if (`$mi.ImagePath -like '*\OSDCloud\*' -or `$mi.ImagePath -like '$($(if ($P -and $P.Workspace) { $P.Workspace } else { '?' }).Replace("'", "''"))\*' -or `$mi.Path -like "`$env:TEMP\Mount*") {
-                    Write-Host "Smonto l'immagine rimasta montata: `$(`$mi.ImagePath)" -ForegroundColor Yellow
+                    Write-Host "Unmounting the image left mounted: `$(`$mi.ImagePath)" -ForegroundColor Yellow
                     Dismount-WindowsImage -Path `$mi.Path -Discard -ErrorAction SilentlyContinue | Out-Null
                 }
             }
@@ -690,7 +691,7 @@ $Body
     Stop-Transcript | Out-Null
     Set-Content -LiteralPath '$($done.Replace("'", "''"))' -Value `$code
 }
-$(if ($KeepOpen) { "Read-Host 'Premi Invio per chiudere'" } else { "if (`$code -ne 0) { Read-Host 'Premi Invio per chiudere' }" })
+$(if ($KeepOpen) { "Read-Host 'Press Enter to close'" } else { "if (`$code -ne 0) { Read-Host 'Press Enter to close' }" })
 "@
     [IO.File]::WriteAllText($script, $text, (New-Object Text.UTF8Encoding($true)))
     $proc = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script`"") -PassThru -WindowStyle Normal
@@ -719,7 +720,7 @@ function Read-StudioLogTail([string]$Path, [ref]$Offset) {
 function Get-StudioGalleryPrep {
     @(
         '    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12'
-        '    if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue | Where-Object { $_.Version -ge [version]''2.8.5.201'' })) { Write-Host ''Installazione del provider NuGet...''; Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null }'
+        '    if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue | Where-Object { $_.Version -ge [version]''2.8.5.201'' })) { Write-Host ''Installing the NuGet provider...''; Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null }'
         '    Set-PSRepository -Name PSGallery -InstallationPolicy Trusted -ErrorAction SilentlyContinue'
     ) -join "`r`n"
 }
@@ -727,23 +728,23 @@ function Get-StudioGalleryPrep {
 function Get-StudioJobBody([string]$Action, $P, $Opt) {
     switch ($Action) {
         'InstallOSD' { (Get-StudioGalleryPrep) + "`r`n" + @"
-    Write-Host "Download del modulo OSD dalla PowerShell Gallery: 1-3 minuti senza altri messaggi, attendere..." -ForegroundColor Cyan
-    # versione provata con DeployBench; se non e' piu' disponibile, l'ultima
+    Write-Host "Downloading the OSD module from the PowerShell Gallery: 1-3 minutes without other messages, please wait..." -ForegroundColor Cyan
+    # version tested with DeployBench; if no longer available, the latest
     try { Install-Module OSD -RequiredVersion '$script:StudioOsdTested' -Scope AllUsers -Force -AllowClobber -SkipPublisherCheck -ErrorAction Stop }
-    catch { Write-Host "Versione $script:StudioOsdTested non disponibile (`$(`$_.Exception.Message)): installo l'ultima." -ForegroundColor Yellow; Install-Module OSD -Scope AllUsers -Force -AllowClobber -SkipPublisherCheck }
+    catch { Write-Host "Version $script:StudioOsdTested not available (`$(`$_.Exception.Message)): installing the latest." -ForegroundColor Yellow; Install-Module OSD -Scope AllUsers -Force -AllowClobber -SkipPublisherCheck }
     Get-Module OSD -ListAvailable | Sort-Object Version -Descending | Select-Object -First 1 Name, Version | Out-Host
 "@ }
-        'InstallOSDCloud' { (Get-StudioGalleryPrep) + "`r`n" + "    Write-Host 'Download del modulo OSDCloud dalla PowerShell Gallery: 1-3 minuti senza altri messaggi, attendere...' -ForegroundColor Cyan`r`n    Install-Module OSDCloud -Scope AllUsers -Force -AllowClobber -SkipPublisherCheck`r`n    Get-Module OSDCloud -ListAvailable | Select-Object -First 1 Name, Version | Out-Host" }
+        'InstallOSDCloud' { (Get-StudioGalleryPrep) + "`r`n" + "    Write-Host 'Downloading the OSDCloud module from the PowerShell Gallery: 1-3 minutes without other messages, please wait...' -ForegroundColor Cyan`r`n    Install-Module OSDCloud -Scope AllUsers -Force -AllowClobber -SkipPublisherCheck`r`n    Get-Module OSDCloud -ListAvailable | Select-Object -First 1 Name, Version | Out-Host" }
         'InstallADK' { Get-StudioAdkInstallScript }
         'InstallPrereqs' {
             # prima il modulo OSD (se manca o e' piu' vecchio di quello provato), poi l'ADK: lo script dell'ADK puo' terminare il job in anticipo quando e' gia' a posto
-            "    Write-Host '== 1/2 Modulo PowerShell OSD ==' -ForegroundColor Cyan`r`n" +
+            "    Write-Host '== 1/2 OSD PowerShell module ==' -ForegroundColor Cyan`r`n" +
             "    `$osdNow = Get-Module OSD -ListAvailable | Sort-Object Version -Descending | Select-Object -First 1`r`n" +
-            "    if (`$osdNow -and `$osdNow.Version -ge [version]'$script:StudioOsdTested') { Write-Host `"Modulo OSD `$(`$osdNow.Version) gia' installato.`" -ForegroundColor Green }`r`n" +
+            "    if (`$osdNow -and `$osdNow.Version -ge [version]'$script:StudioOsdTested') { Write-Host `"OSD module `$(`$osdNow.Version) already installed.`" -ForegroundColor Green }`r`n" +
             "    else {`r`n" + (Get-StudioJobBody 'InstallOSD' $P $Opt) + "`r`n    }`r`n" +
             "    Write-Host '== 2/2 Windows ADK + add-on WinPE ==' -ForegroundColor Cyan`r`n" + (Get-StudioAdkInstallScript)
         }
-        'EnableHyperV' { "    Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart | Out-Host`r`n    Write-Host 'Riavvia il PC per completare Hyper-V.' -ForegroundColor Yellow" }
+        'EnableHyperV' { "    Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart | Out-Host`r`n    Write-Host 'Restart the PC to complete Hyper-V.' -ForegroundColor Yellow" }
         'NewTemplate'  { (Get-StudioAdkGuard) + "`r`n" + (Get-StudioTemplateJob $P) }
         'NewWorkspace' { (Get-StudioWorkspaceCommand $P) }
         'EditWinPE'    { @((Get-StudioAdkGuard), (Get-StudioWsWimCheck $P), (Get-StudioMediaCopyLines $P), (Get-StudioPeSnapshot $P), ("    " + (Get-StudioWinPECommand $P)), (Get-StudioIsoCheck $P), (Get-StudioWinPECheck $P)) -join "`r`n" }
@@ -755,7 +756,7 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
                 # template gia' presente ma creato con un ADK piu' nuovo di Windows: si ricrea
                 $b += "    `$studioTpl = try { Get-OSDCloudTemplate 3>`$null } catch { `$null }"
                 $b += "    if (`$studioTpl -and (Test-StudioWimTooNew (Join-Path `$studioTpl 'Media\sources\boot.wim'))) {"
-                $b += "        Write-Warning 'Il template e'' stato creato con un ADK piu'' nuovo di questo Windows: lo ricreo'"
+                $b += "        Write-Warning 'The template was made with an ADK newer than this Windows: creating it again'"
                 $b += Get-StudioTemplateJob $P
                 $b += "        `$studioForceWs = `$true"
                 $b += "    }"
@@ -778,8 +779,8 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
         'DownloadOS' {
             $b = @()
             foreach ($x in @($Opt.Items)) {
-                if ($x.Name -match '^Windows 11 2[12]H2') { $b += "    Write-Warning 'Saltato $($x.Name): non piu'' scaricabile con OSD (Windows 11 parte da 23H2)'"; continue }
-                $b += "    Write-Host 'Download di $($x.Name) $($x.Language): diversi GB, puo'' richiedere molti minuti senza altri messaggi...' -ForegroundColor Cyan"
+                if ($x.Name -match '^Windows 11 2[12]H2') { $b += "    Write-Warning 'Skipped $($x.Name): OSD can no longer download it (Windows 11 starts from 23H2)'"; continue }
+                $b += "    Write-Host 'Downloading $($x.Name) $($x.Language): several GB, it can take many minutes without other messages...' -ForegroundColor Cyan"
                 $b += "    Save-FeatureUpdate -DownloadPath $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'OS')) -OSName $(ConvertTo-PSLiteral ($x.Name + ' x64')) -OSLanguage $($x.Language) -OSActivation $($x.Activation) | Out-Host"
             }
             $b -join "`r`n"
@@ -789,7 +790,7 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
             foreach ($d in @($Opt.Items)) {
                 $dest = Join-Path $P.Workspace "DriverPacks\$($d.Manufacturer)"
                 $b += "    New-Item -ItemType Directory -Force $(ConvertTo-PSLiteral $dest) | Out-Null"
-                $b += "    Write-Host 'Download del driver pack $($d.Manufacturer) (puo'' richiedere diversi minuti)...' -ForegroundColor Cyan"
+                $b += "    Write-Host 'Downloading the $($d.Manufacturer) driver pack (it can take several minutes)...' -ForegroundColor Cyan"
                 $b += "    & (Get-StudioOsdModule) { param(`$g, `$p) Save-OSDCloudDriverPack -Guid `$g -DownloadPath `$p } $(ConvertTo-PSLiteral $d.Guid) $(ConvertTo-PSLiteral $dest) | Out-Host"
             }
             ($script:StudioOsdModuleFn + "`r`n" + ($b -join "`r`n"))
@@ -814,7 +815,7 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
             if ($m.ShareName) { $h.ShareName = $m.ShareName }
             "    " + (Format-StudioCommand 'Import-OSDCloudWinPEDriverMDT' $h)
         }
-        'AzureTools' { (Get-StudioGalleryPrep) + "`r`n    Write-Host 'Installazione strumenti Azure (alcuni minuti)...' -ForegroundColor Cyan`r`n    Install-AzOSDIacTools" }
+        'AzureTools' { (Get-StudioGalleryPrep) + "`r`n    Write-Host 'Installing the Azure tools (a few minutes)...' -ForegroundColor Cyan`r`n    Install-AzOSDIacTools" }
         'AzureConfig' {
             $a = $P.Tools.Azure
             "    " + (Format-StudioCommand 'Invoke-AzOSDAzureConfig' ([ordered]@{ Location = $a.Location; ResourceGroupName = $a.ResourceGroupName; AzOSDUserNameStart = $a.AzOSDUserNameStart })) + " -UseTerraform `$$([bool]$a.UseTerraform)"
@@ -830,14 +831,14 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
     foreach (`$m in 'Az.Accounts', 'Az.KeyVault') { if (-not (Get-Module `$m -ListAvailable)) { Install-Module `$m -Scope AllUsers -Force } }
     Connect-AzAccount -UseDeviceAuthentication | Out-Host
     Set-CloudSecret -VaultName $(ConvertTo-PSLiteral $cs.VaultName) -Name $(ConvertTo-PSLiteral $cs.Name) -File $(ConvertTo-PSLiteral $cs.File)
-    Write-Host 'Segreto aggiornato. In WinPE: Invoke-CloudSecret -VaultName $($cs.VaultName) -Name $($cs.Name)'
+    Write-Host 'Secret updated. In WinPE: Invoke-CloudSecret -VaultName $($cs.VaultName) -Name $($cs.Name)'
 "@
         }
         'InstallPwsh' { "    winget install --id Microsoft.PowerShell -e --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity | ForEach-Object { `$l = `"`$_`".Trim(); if (`$l -and `$l -notmatch '^[-\\|/]+`$' -and `$l -notmatch '[\u2588\u2592]') { `$l } } | Out-Host" }
         'PublishShare' { Get-StudioShareScript $P }
         'CopyUsmt' {
-            $src = Get-StudioUsmtSource; if (-not $src) { return "    throw 'USMT non trovato: installa il Windows ADK con User State Migration Tool'" }
-            "    robocopy $(ConvertTo-PSLiteral (Join-Path $src 'amd64')) $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'Tools\USMT\amd64')) *.* /e /ndl /njh /np /nfl | Out-Host`r`n    if (`$LASTEXITCODE -ge 8) { throw ""robocopy codice `$LASTEXITCODE"" }`r`n    Get-Item $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'Tools\USMT\amd64\scanstate.exe')) | Select-Object FullName, @{n='Versione';e={`$_.VersionInfo.FileVersion}} | Out-Host"
+            $src = Get-StudioUsmtSource; if (-not $src) { return "    throw 'USMT not found: install the Windows ADK with User State Migration Tool'" }
+            "    robocopy $(ConvertTo-PSLiteral (Join-Path $src 'amd64')) $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'Tools\USMT\amd64')) *.* /e /ndl /njh /np /nfl | Out-Host`r`n    if (`$LASTEXITCODE -ge 8) { throw ""robocopy code `$LASTEXITCODE"" }`r`n    Get-Item $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'Tools\USMT\amd64\scanstate.exe')) | Select-Object FullName, @{n='Version';e={`$_.VersionInfo.FileVersion}} | Out-Host"
         }
         'WdsImport' {
             $wim = ConvertTo-PSLiteral (Join-Path $P.Workspace 'Media\sources\boot.wim')
@@ -849,9 +850,9 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
         Import-WdsBootImage -Path $wim -NewImageName $(ConvertTo-PSLiteral $name) -NewDescription 'DeployBench' -SkipVerify | Out-Host
         Get-WdsBootImage -Architecture X64 | Select-Object ImageName, FileName, Enabled | Out-Host
     } else {
-        Write-Host 'Ruolo WDS non presente su questo PC. Sul server WDS esegui:' -ForegroundColor Yellow
-        Write-Host ('  Import-WdsBootImage -Path <copia di boot.wim> -NewImageName ''' + $(ConvertTo-PSLiteral $name) + ''' -SkipVerify')
-        Write-Host '  oppure: wdsutil /Add-Image /ImageFile:<boot.wim> /ImageType:Boot'
+        Write-Host 'The WDS role is not on this PC. On the WDS server run:' -ForegroundColor Yellow
+        Write-Host ('  Import-WdsBootImage -Path <copy of boot.wim> -NewImageName ''' + $(ConvertTo-PSLiteral $name) + ''' -SkipVerify')
+        Write-Host '  or: wdsutil /Add-Image /ImageFile:<boot.wim> /ImageType:Boot'
         Write-Host ('boot.wim: ' + $wim)
     }
 "@
@@ -862,9 +863,9 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
             foreach ($n in @($Opt.Names)) {
                 $file = Join-Path $dir "$n.txt"
                 $ou = if ($d.OU) { " /machineou $(ConvertTo-PSLiteral $d.OU)" } else { '' }
-                $b += "    Write-Host 'djoin: $n' -ForegroundColor Cyan; djoin.exe /provision /domain $(ConvertTo-PSLiteral $d.Domain) /machine $n$ou /reuse /savefile $(ConvertTo-PSLiteral $file) | Out-Host; if (`$LASTEXITCODE -ne 0) { Write-Host 'ERRORE djoin per $n (codice ' `$LASTEXITCODE ')' -ForegroundColor Red }"
+                $b += "    Write-Host 'djoin: $n' -ForegroundColor Cyan; djoin.exe /provision /domain $(ConvertTo-PSLiteral $d.Domain) /machine $n$ou /reuse /savefile $(ConvertTo-PSLiteral $file) | Out-Host; if (`$LASTEXITCODE -ne 0) { Write-Host 'ERROR djoin for $n (code ' `$LASTEXITCODE ')' -ForegroundColor Red }"
             }
-            $b += "    Write-Host 'I file sono in Config\DomainJoin: crea di nuovo l''ISO (o pubblica la share). Contengono il segreto dell''account computer: trattali come riservati.' -ForegroundColor Yellow"
+            $b += "    Write-Host 'The files are in Config\DomainJoin: create the ISO again (or publish the share). They contain the computer account secret: keep them confidential.' -ForegroundColor Yellow"
             $b -join "`r`n"
         }
         'ImportOS' {
@@ -874,9 +875,9 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
             if ($Opt.Iso) { $b += "    `$img = Mount-DiskImage -ImagePath $(ConvertTo-PSLiteral $Opt.Iso) -PassThru; `$dl = (`$img | Get-Volume).DriveLetter; `$src = Get-ChildItem `"`${dl}:\sources`" -Include install.wim, install.esd -Recurse | Select-Object -First 1" }
             else { $b += "    `$src = Get-Item $(ConvertTo-PSLiteral $Opt.Source)" }
             $dst = Join-Path $P.Workspace $Opt.Folder
-            $b += "    if (-not `$src) { throw 'install.wim/install.esd non trovato nella ISO' }; `$out = Join-Path $(ConvertTo-PSLiteral $dst) `$src.Name"
+            $b += "    if (-not `$src) { throw 'install.wim/install.esd not found in the ISO' }; `$out = Join-Path $(ConvertTo-PSLiteral $dst) `$src.Name"
             $b += "    New-Item -ItemType Directory -Force $(ConvertTo-PSLiteral $dst) | Out-Null"
-            $b += "    Write-Host ('Copia ' + `$src.FullName + ' (' + [math]::Round(`$src.Length / 1GB, 1) + ' GB): qualche minuto senza altri messaggi...') -ForegroundColor Cyan"
+            $b += "    Write-Host ('Copying ' + `$src.FullName + ' (' + [math]::Round(`$src.Length / 1GB, 1) + ' GB): a few minutes without other messages...') -ForegroundColor Cyan"
             $b += "    Copy-Item `$src.FullName `$out -Force; Set-ItemProperty `$out -Name IsReadOnly -Value `$false"
             $b += "    } finally {"
             if ($Opt.Iso) { $b += "    Dismount-DiskImage -ImagePath $(ConvertTo-PSLiteral $Opt.Iso) -ErrorAction SilentlyContinue | Out-Null" }
@@ -888,6 +889,34 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
     }
 }
 
+# Dump dei driver di questo PC. Export-WindowsDriver salta gia' quelli inclusi in Windows, ma non i driver Microsoft
+# arrivati da Windows Update (Voice Clarity, stampanti PDF/XPS, Xbox): si tolgono, li rimette Windows da solo.
+# Sui Surface (-KeepMicrosoft) i driver dell'hardware sono firmati Microsoft: li' restano tutti.
+function Get-StudioDriverExportBody([string]$Dest, [bool]$KeepMicrosoft) {
+    $b = @(
+        "    `$dest = $(ConvertTo-PSLiteral $Dest)"
+        '    New-Item -ItemType Directory -Force -Path $dest | Out-Null'
+        '    $drv = @(Export-WindowsDriver -Online -Destination $dest)'
+    )
+    if ($KeepMicrosoft) { $b += '    $ms = @()' }
+    else {
+        $b += @(
+            '    $ms = @($drv | Where-Object { $_.ProviderName -match ''^\s*(Microsoft|Xbox)\b'' })'
+            '    foreach ($d in $ms) {'
+            '        # Exported folder = same name as in the DriverStore (e.g. prnms009.inf_amd64_8cdc889b3f73e3da)'
+            '        $n = if ($d.OriginalFileName) { Split-Path (Split-Path $d.OriginalFileName) -Leaf }'
+            '        if ($n -and (Test-Path -LiteralPath (Join-Path $dest $n) -PathType Container)) { Remove-Item -LiteralPath (Join-Path $dest $n) -Recurse -Force }'
+            "        else { Write-Warning ($(ConvertTo-PSLiteral 'Microsoft driver not removed: {0}') -f `$d.Driver) }"
+            '    }'
+        )
+    }
+    $b += @(
+        '    $drv | Where-Object { $ms -notcontains $_ } | Select-Object ClassName, ProviderName, Version | Format-Table -AutoSize | Out-Host'
+        "    Write-Host ($(ConvertTo-PSLiteral 'Drivers exported: {0}. Microsoft drivers left out: {1}.') -f (`$drv.Count - `$ms.Count), `$ms.Count)"
+    )
+    $b -join "`r`n"
+}
+
 # Pulizia delle lingue di Media (doc OSDCloud "Media Cleanup"): restano boot, efi, sources, fonts,
 # resources, en-us e le lingue del template. Riduce le dimensioni di ISO e chiavetta.
 function Get-StudioMediaCleanup($P) {
@@ -897,7 +926,7 @@ function Get-StudioMediaCleanup($P) {
     `$keep = $(ConvertTo-PSLiteral ([string[]]$keep))
     foreach (`$sub in 'Media', 'Media\Boot', 'Media\EFI\Microsoft\Boot') {
         `$dir = Join-Path $ws `$sub
-        if (Test-Path `$dir) { Get-ChildItem `$dir -Directory | Where-Object { `$_.Name -notin `$keep } | ForEach-Object { Write-Host "Rimuovo `$sub\`$(`$_.Name)"; Remove-Item `$_.FullName -Recurse -Force } }
+        if (Test-Path `$dir) { Get-ChildItem `$dir -Directory | Where-Object { `$_.Name -notin `$keep } | ForEach-Object { Write-Host "Removing `$sub\`$(`$_.Name)"; Remove-Item `$_.FullName -Recurse -Force } }
     }
 "@
 }
@@ -911,27 +940,27 @@ function Get-StudioAdkScript($P, [switch]$Restore) {
     `$kits = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots').KitsRoot10
     `$pe = Join-Path `$kits 'Assessment and Deployment Kit\Windows Preinstallation Environment\amd64'
     `$bak = "`$pe.osdcloudstudio-backup"
-    if (-not (Test-Path "`$pe\en-us\winpe.wim")) { throw "WinPE add-on non trovato: `$pe" }
+    if (-not (Test-Path "`$pe\en-us\winpe.wim")) { throw "WinPE add-on not found: `$pe" }
 "@
     if ($Restore) {
         return $common + @"
-    if (-not (Test-Path "`$bak\en-us\winpe.wim")) { throw 'Nessun backup completo da ripristinare' }
+    if (-not (Test-Path "`$bak\en-us\winpe.wim")) { throw 'No complete backup to restore' }
     Remove-Item `$pe -Recurse -Force
     Rename-Item `$bak (Split-Path `$pe -Leaf)
-    Write-Host 'WinPE originale dell''ADK ripristinato. In MDT esegui Update Deployment Share (Completely regenerate).' -ForegroundColor Green
+    Write-Host 'Original ADK WinPE restored. In MDT run Update Deployment Share (Completely regenerate).' -ForegroundColor Green
 "@
     }
     $common + @"
     `$boot = Join-Path $ws 'Media\sources\boot.wim'
-    if (-not (Test-Path `$boot)) { throw 'boot.wim del workspace non trovato: esegui prima la build' }
+    if (-not (Test-Path `$boot)) { throw 'boot.wim of the workspace not found: run the build first' }
     if (-not (Test-Path "`$bak\en-us\winpe.wim")) {
         Write-Host "Backup: `$bak"; robocopy `$pe `$bak *.* /e /ndl /nfl /njh /njs /np | Out-Null
-        if (`$LASTEXITCODE -ge 8 -or -not (Test-Path "`$bak\en-us\winpe.wim")) { Remove-Item `$bak -Recurse -Force -ErrorAction SilentlyContinue; throw 'Backup del WinPE dell''ADK non riuscito: nulla e'' stato sostituito' }
+        if (`$LASTEXITCODE -ge 8 -or -not (Test-Path "`$bak\en-us\winpe.wim")) { Remove-Item `$bak -Recurse -Force -ErrorAction SilentlyContinue; throw 'Backup of the ADK WinPE failed: nothing was replaced' }
     }
     Copy-Item `$boot "`$pe\en-us\winpe.wim" -Force
-    Write-Host 'winpe.wim dell''ADK sostituito con il boot.wim di OSDCloud.' -ForegroundColor Green
-    Write-Host 'MDT: Deployment Share > Properties > Windows PE: togli x86, poi Update Deployment Share (Completely regenerate).'
-    Write-Host 'Per tornare all''originale usa "Ripristina WinPE dell''ADK".'
+    Write-Host 'winpe.wim of the ADK replaced with the OSDCloud boot.wim.' -ForegroundColor Green
+    Write-Host 'MDT: Deployment Share > Properties > Windows PE: untick x86, then Update Deployment Share (Completely regenerate).'
+    Write-Host 'To go back to the original use "Restore ADK WinPE".'
 "@
 }
 
@@ -945,10 +974,10 @@ function Get-StudioREScript($P, [switch]$Standalone) {
     $body = @"
     `$iso = $(ConvertTo-PSLiteral $iso)
     if (-not (Test-Path `$iso)) { `$iso = Get-ChildItem (Split-Path `$iso) -Filter *.iso -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName }
-    if (-not `$iso) { throw 'ISO OSDCloud non trovata: crea prima l''ISO' }
+    if (-not `$iso) { throw 'OSDCloud ISO not found: create the ISO first' }
     Import-Module OSD -Force -WarningAction SilentlyContinue
 $script:StudioOsdModuleFn
-    if (Invoke-StudioOsd Get-OSDCloudREPartition @{ ErrorAction = 'SilentlyContinue' }) { throw 'Partizione OSDCloudRE gia'' presente su questo PC' }
+    if (Invoke-StudioOsd Get-OSDCloudREPartition @{ ErrorAction = 'SilentlyContinue' }) { throw 'OSDCloudRE partition already present on this PC' }
     `$size = (Get-Item `$iso).Length
     Write-Host "ISO: `$iso (`$([math]::Round(`$size/1MB)) MB)"
     `$mount = Mount-DiskImage -ImagePath `$iso -PassThru
@@ -956,25 +985,25 @@ $script:StudioOsdModuleFn
         `$src = (`$mount | Get-Volume).DriveLetter + ':\'
         `$null = Invoke-StudioOsd New-OSDCloudREVolume @{ IsoSize = `$size; ErrorAction = 'Stop' }
         `$dst = (Invoke-StudioOsd Get-OSDCloudREPSDrive).Root
-        robocopy `$src `$dst *.* /e /ndl /njh /njs /np /r:0 /w:0 | Out-Host; if (`$LASTEXITCODE -ge 8) { throw 'Copia nella partizione OSDCloudRE non riuscita: il menu di avvio non viene modificato' }
+        robocopy `$src `$dst *.* /e /ndl /njh /njs /np /r:0 /w:0 | Out-Host; if (`$LASTEXITCODE -ge 8) { throw 'Copy to the OSDCloudRE partition failed: the boot menu is not changed' }
     } finally { Dismount-DiskImage -ImagePath `$iso | Out-Null }
     Invoke-StudioOsd Set-OSDCloudREBootmgr @{ SetRamdisk = `$true }
     Invoke-StudioOsd Set-OSDCloudREBootmgr @{ SetOSloader = `$true }
     $(if ($P.Tools.RE.BootNow) { 'Invoke-StudioOsd Set-OSDCloudREBootmgr @{ BootToOSDCloudRE = $true }' } else { 'Invoke-StudioOsd Set-OSDCloudREBootmgr @{ OSMenuAdd = $true }' })
     Invoke-StudioOsd Hide-OSDCloudREDrive
-    Write-Host 'OSDCloudRE installato: alla prossima accensione e'' disponibile dal menu di avvio.' -ForegroundColor Green
+    Write-Host 'OSDCloudRE installed: from the next start it is available in the boot menu.' -ForegroundColor Green
 "@
-    if ($Standalone) { "#Requires -RunAsAdministrator`r`n# OSDCloudRE - generato da DeployBench $script:StudioVersion`r`n`$ErrorActionPreference = 'Stop'`r`n$body" } else { $body }
+    if ($Standalone) { "#Requires -RunAsAdministrator`r`n# OSDCloudRE - made by DeployBench $script:StudioVersion`r`n`$ErrorActionPreference = 'Stop'`r`n$body" } else { $body }
 }
 
 # Script completo di build (per "Mostra script" / esecuzione manuale)
 function Get-StudioFullScript($P) {
-    $o = @("# DeployBench $script:StudioVersion - progetto '$($P.Name)' - $(Get-Date -Format s)", "# Eseguire come amministratore", "Import-Module OSD -Force", "")
-    $o += "# 1. Template (WinPE da ADK)"; $o += Get-StudioTemplateCommand $P; $o += ""
+    $o = @("# DeployBench $script:StudioVersion - project '$($P.Name)' - $(Get-Date -Format s)", "# Run as administrator", "Import-Module OSD -Force", "")
+    $o += "# 1. Template (WinPE from the ADK)"; $o += Get-StudioTemplateCommand $P; $o += ""
     $o += "# 2. Workspace"; $o += Get-StudioWorkspaceCommand $P; $o += ""
-    if ($P.Media.CleanupLanguages) { $o += "# 2b. Pulizia lingue di Media"; $o += Get-StudioMediaCleanup $P; $o += "" }
-    $o += "# 3. Personalizzazione WinPE"; $o += Get-StudioWinPECommand $P; $o += ""
-    $o += "# 4. ISO (poi scrivila su chiavetta con Rufus)"; $o += Get-StudioIsoCommand $P; $o += ""
+    if ($P.Media.CleanupLanguages) { $o += "# 2b. Media language cleanup"; $o += Get-StudioMediaCleanup $P; $o += "" }
+    $o += "# 3. WinPE customization"; $o += Get-StudioWinPECommand $P; $o += ""
+    $o += "# 4. ISO (then write it to a stick with Rufus)"; $o += Get-StudioIsoCommand $P; $o += ""
     $o += "# Test in Hyper-V"; $o += (((Get-StudioVMCommand $P) -split "`r`n") | ForEach-Object { "# $_" }); $o += ""
     $o += "# Deploy (in WinPE): Start-OSDCloud $(Get-StudioStartOSDCloudArgs $P)"
     $o -join "`r`n"
@@ -994,20 +1023,20 @@ function Get-StudioShareScript($P) {
     if (-not (Get-SmbShare -Name $(ConvertTo-PSLiteral $s.ShareName) -ErrorAction SilentlyContinue)) {
         `$adm = (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544').Translate([Security.Principal.NTAccount]).Value
         New-SmbShare -Name $(ConvertTo-PSLiteral $s.ShareName) -Path $(ConvertTo-PSLiteral $s.LocalPath) -FullAccess `$adm -ChangeAccess ($who) | Out-Host
-    } else { Write-Host ('Condivisione ' + $(ConvertTo-PSLiteral $s.ShareName) + ' gia'' presente.') }
+    } else { Write-Host ('Share ' + $(ConvertTo-PSLiteral $s.ShareName) + ' already exists.') }
 "@
     }
     $lines += @"
     foreach (`$d in 'Config', 'Automate', 'Apps', 'Drivers', 'OS', 'DriverPacks', 'PowerShell', 'ODT', 'Tools') {
-        if (Test-Path "`$ws\`$d") { Write-Host "`$d..." -ForegroundColor Cyan; robocopy "`$ws\`$d" "`$dst\`$d" *.* /mir /mt /ndl /njh /np /nfl /r:1 /w:1 | Out-Host; if (`$LASTEXITCODE -ge 8) { throw "robocopy `$d codice `$LASTEXITCODE" } }
+        if (Test-Path "`$ws\`$d") { Write-Host "`$d..." -ForegroundColor Cyan; robocopy "`$ws\`$d" "`$dst\`$d" *.* /mir /mt /ndl /njh /np /nfl /r:1 /w:1 | Out-Host; if (`$LASTEXITCODE -ge 8) { throw "robocopy `$d code `$LASTEXITCODE" } }
     }
     foreach (`$d in 'UserState', 'Captures', 'Logs') { New-Item -ItemType Directory -Force "`$dst\`$d" | Out-Null }
 "@
     if ($s.LocalPath -and $s.UserName) {
         $lines += "    foreach (`$d in 'UserState', 'Captures', 'Logs') { icacls `"`$dst\`$d`" /grant $(ConvertTo-PSLiteral ($s.UserName + ':(OI)(CI)M')) /T /Q | Out-Null }"
     }
-    $lines += "    Write-Host ('Deployment share aggiornata: ' + $(ConvertTo-PSLiteral ([string]$s.Unc))) -ForegroundColor Green"
-    $lines += "    Write-Host 'Per l''avvio da rete: Build completa (il comando di avvio collega la share) e poi Aggiungi a WDS.' -ForegroundColor Green"
+    $lines += "    Write-Host ('Deployment share updated: ' + $(ConvertTo-PSLiteral ([string]$s.Unc))) -ForegroundColor Green"
+    $lines += "    Write-Host 'For network boot: Full build (the startup command connects the share), then Add to WDS.' -ForegroundColor Green"
     $lines -join "`r`n"
 }
 

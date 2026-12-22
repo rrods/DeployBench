@@ -61,9 +61,10 @@ compiles the exe with the .NET that comes with Windows, without downloading anyt
 **Without installing:** run `DeployBench.ps1` (right-click > Run with PowerShell) and accept the restart as
 administrator. **Tools > Create shortcuts (desktop and Start menu)** puts DeployBench on the desktop and in the Start menu.
 
-**Language:** menu **? > Language / Lingua** (Italiano or English). The DeployBench interface changes after a restart.
+**Language:** DeployBench starts in English. To change it: menu **? > Language / Lingua** (Italiano or English). The DeployBench interface changes after a restart.
 The WinPE wizard and the apps window on the stick follow the DeployBench language too: it reaches the stick with the
 next **Full build** (or with **Save**, which updates `Media` right away).
+Logs and the messages in the operations console are always in English.
 
 ![Welcome page](images/01-welcome.jpg)
 
@@ -219,6 +220,7 @@ These are the pages people change most, in the order of the new-project wizard.
 1. **Load catalog**: official driver packs from Dell, HP, Lenovo and Microsoft. Pick one and download it.
 2. **Drivers per model**: one folder for each PC model. See [section 11](#11-drivers-for-each-pc-model).
 3. **Export this PC's drivers**: on a PC that already works, export its drivers in one click.
+   Microsoft drivers are left out: Windows puts them back by itself. On Surface PCs they are kept, because there they drive the hardware.
 4. **Remove** takes the model off the list and asks whether to move its project folder to the Recycle Bin too: if it stays, it still
    goes into the ISO and the wizard can use it.
 
@@ -510,7 +512,8 @@ Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W10
 Drivers\Lenovo\21HD - ThinkPad T14 Gen 4 W11
 ```
 
-When you export or import drivers, type `W10` or `W11` at the end of the description. For a folder you already have,
+When you export drivers, `W10` or `W11` is added by itself after the Windows of that PC; when you import them, type it
+at the end of the description. For a folder you already have,
 rename it in File Explorer and type the same name in the table on the **Drivers** page.
 
 **2. Two profiles.** On the **Selection Profiles** page press **New profile** and call them `Win10` and `Win11`.
@@ -552,6 +555,10 @@ folder name to use for its drivers. Find it:
    shows the folder to create in your project for that model's drivers.
 2. **Copy ID** and **Copy folder name** copy the text, so you do not have to type it. **Save .txt** saves all the
    details in a text file next to the exe (on the stick), named after the serial number.
+3. **Save drivers...** extracts the drivers installed on that PC, without the Microsoft ones (except on Surface PCs). It asks
+   where to save them, for example on the stick, and makes one `.zip` file that contains
+   `Drivers\<brand>\<ID> - <model> W10` (or `W11`, after the Windows of that PC).
+   It asks for administrator rights and does not work in WinPE, where the PC's drivers are not installed.
 
 It also shows the **serial number** and **UUID**, useful for inventory.
 
@@ -559,12 +566,14 @@ It also shows the **serial number** and **UUID**, useful for inventory.
 
 1. Run **IdentificaPC.exe** on one PC of that model and click **Copy folder name**.
 2. In DeployBench, open **Drivers** and create a folder with that name under `Drivers\<brand>`.
-   Or, on a PC of that model that already works, use **Export this PC's drivers** to do it in one click.
+   Or, if that PC already works, press **Save drivers...** in IdentificaPC.exe, extract the zip
+   into your project folder and press **Rescan Drivers folder** on the **Drivers** page. If DeployBench is installed on
+   that PC, **Export this PC's drivers** is enough.
 3. Put the drivers (`.inf` files) in the folder and run **Full build** again.
 
 From then on, the wizard picks these drivers by itself on every PC of that model.
 
-For scripts: `IdentificaPC.exe /text > pc.txt` writes the same details as text.
+For scripts: `IdentificaPC.exe /text > pc.txt` writes the same details as text. The tool is in English; `/it` shows it in Italian.
 
 ### Other ways to get the ID
 

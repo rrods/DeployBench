@@ -1,11 +1,13 @@
 // IdentificaPC.exe: mostra il codice del modello (ID lotto) usato da DeployBench per i driver,
 // il numero di serie e l'UUID. Legge la tabella SMBIOS dal firmware (GetSystemFirmwareTable):
 // niente WMI e niente PowerShell, quindi funziona anche in WinPE.
+// "Salva i driver..." estrae i driver installati (non Microsoft) in uno zip con Drivers\<Produttore>\<ID> - <modello> W10/W11.
+// Testi in inglese; in italiano con /it.
 // Stessa logica di Get-StudioHardwareId in payload\Studio\Studio.Common.ps1.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
-using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -24,7 +26,7 @@ static class PcId
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
 
-    static bool It = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it";
+    static bool It = false;
     static string T(string it, string en) { return It ? it : en; }
 
     class Info
@@ -137,9 +139,67 @@ static class PcId
         source = ""; return "";
     }
 
+    static string Reg(string key, string name)
+    {
+        try { return Convert.ToString(Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\" + key, name, "")) ?? ""; } catch { return ""; }
+    }
+    // In WinPE i driver "installati" sono quelli di WinPE, non del PC
+    static bool InWinPE()
+    {
+        using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\MiniNT")) return k != null;
+    }
+    // " W10" / " W11": i profili di selezione *W10 e *W11 trovano la cartella da soli
+    static string OsSuffix()
+    {
+        const string cv = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        int build; int.TryParse(Reg(cv, "CurrentBuildNumber"), out build);
+        if (build < 10240 || Reg(cv, "InstallationType") != "Client") return "";
+        return build >= 22000 ? " W11" : " W10";
+    }
+    static string Q(string s) { return "'" + s.Replace("'", "''") + "'"; }
+
+    // Stessa regola di Get-StudioDriverExportBody (src\Studio.Engine.ps1): via i driver Microsoft, tranne sui Surface.
+    // Si esporta in una cartella temporanea e si crea lo zip (dentro: Drivers\<Produttore>\<cartella>) con un nome
+    // provvisorio: un'operazione interrotta non lascia uno zip a meta' con il nome giusto.
+    static string ExportScript(string zip, string rel, bool keepMicrosoft)
+    {
+        return "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; $code = 1; $z = $null\n" +
+            "$Host.UI.RawUI.WindowTitle = " + Q(T("DeployBench - salvataggio driver", "DeployBench - saving drivers")) + "\n" +
+            "$zip = " + Q(zip) + "; $part = $zip + '.part'\n" +
+            "$tmp = Join-Path $env:TEMP ('DBdrv-' + [guid]::NewGuid().ToString('N').Substring(0, 8))\n" +
+            "try {\n" +
+            "Write-Host " + Q(T("Salvataggio dei driver, qualche minuto. Non chiudere questa finestra.", "Saving the drivers, a few minutes. Do not close this window.")) + " -ForegroundColor Cyan\n" +
+            "[void][IO.Directory]::CreateDirectory($tmp)\n" +
+            "$drv = @(Export-WindowsDriver -Online -Destination $tmp)\n" +
+            "$ms = @(" + (keepMicrosoft ? "" : "$drv | Where-Object { $_.ProviderName -match '^\\s*(Microsoft|Xbox)\\b' }") + ")\n" +
+            "foreach ($d in $ms) {\n" +
+            "  $n = if ($d.OriginalFileName) { Split-Path (Split-Path $d.OriginalFileName) -Leaf }\n" +
+            "  if ($n -and (Test-Path -LiteralPath (Join-Path $tmp $n) -PathType Container)) { Remove-Item -LiteralPath (Join-Path $tmp $n) -Recurse -Force }\n" +
+            "}\n" +
+            "if ($drv.Count - $ms.Count -le 0) { $code = 2 } else {\n" +
+            "Write-Host " + Q(T("Creazione dello zip...", "Creating the zip...")) + " -ForegroundColor Cyan\n" +
+            "Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem\n" +
+            "if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }\n" +
+            "$root = (Get-Item -LiteralPath $tmp).FullName.TrimEnd('\\') + '\\'\n" +
+            "$z = [IO.Compression.ZipFile]::Open($part, 'Create')\n" +
+            "foreach ($x in [IO.Directory]::GetFiles($root, '*', 'AllDirectories')) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $x, (" + Q(rel.Replace('\\', '/') + "/") + " + $x.Substring($root.Length).Replace('\\', '/')), 'Optimal') }\n" +
+            "$z.Dispose(); $z = $null\n" +
+            "Move-Item -LiteralPath $part -Destination $zip -Force\n" +
+            "$code = 0 }\n" +
+            "} catch { Write-Host $_.Exception.Message -ForegroundColor Red; Read-Host " + Q(T("Premi Invio per chiudere", "Press Enter to close")) + "\n" +
+            "} finally {\n" +
+            "if ($z) { $z.Dispose() }\n" +
+            "foreach ($x in $part, $tmp) { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x -Recurse -Force -ErrorAction SilentlyContinue } }\n" +
+            "}\n" +
+            "exit $code\n";
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
+        foreach (var a in args) if (a.TrimStart('/', '-').ToLowerInvariant() == "it") It = true;
+        bool textMode = false;
+        foreach (var a in args) if (a.TrimStart('/', '-').ToLowerInvariant() == "text") textMode = true;
         var i = Read();
         string src; var id = HardwareId(i, out src);
         var vendor = Vendor(i.Manufacturer);
@@ -162,7 +222,7 @@ static class PcId
         var text = new StringBuilder();
         foreach (var r in rows) text.AppendLine(r[0] + ": " + r[1]);
 
-        if (args.Length > 0 && (args[0] == "/text" || args[0] == "-text"))
+        if (textMode)
         {
             // modalita' testo, per script: IdentificaPC.exe /text > pc.txt
             Console.Write(text.ToString()); return;
@@ -187,25 +247,60 @@ static class PcId
         var bId = new Button { Text = T("Copia ID", "Copy ID"), Location = new Point(20, y), AutoSize = true, Enabled = id != "" };
         var bFolder = new Button { Text = T("Copia nome cartella", "Copy folder name"), Location = new Point(bId.Right + 120, y), AutoSize = true, Enabled = folder != "" };
         var bSave = new Button { Text = T("Salva .txt", "Save .txt"), Location = new Point(bFolder.Right + 140, y), AutoSize = true };
+        var bDrv = new Button { Text = T("Salva i driver...", "Save drivers..."), Location = new Point(bSave.Right + 140, y), AutoSize = true, Enabled = !InWinPE() };
         var bClose = new Button { Text = T("Chiudi", "Close"), AutoSize = true, DialogResult = DialogResult.Cancel };
         bId.Click += (s, e) => { Clipboard.SetText(id); };
         bFolder.Click += (s, e) => { Clipboard.SetText(folder); };
         bSave.Click += (s, e) =>
         {
             // accanto all'exe (es. sulla chiavetta), con il seriale nel nome
-            var name = "PC-" + (serial != "" ? Regex.Replace(serial, "[^A-Za-z0-9_-]", "") : (id != "" ? id : "sconosciuto")) + ".txt";
+            var name = "PC-" + (serial != "" ? Regex.Replace(serial, "[^A-Za-z0-9_-]", "") : (id != "" ? id : "unknown")) + ".txt";
             var dir = Path.GetDirectoryName(Application.ExecutablePath);
             var path = Path.Combine(dir, name);
             try { File.WriteAllText(path, text.ToString()); }
             catch { path = Path.Combine(Path.GetTempPath(), name); File.WriteAllText(path, text.ToString()); }
             MessageBox.Show(f, T("Salvato in ", "Saved to ") + path, f.Text);
         };
-        f.Controls.Add(bId); f.Controls.Add(bFolder); f.Controls.Add(bSave); f.Controls.Add(bClose);
+        bDrv.Click += (s, e) =>
+        {
+            var name = (folder != "" ? folder : Regex.Replace(friendly, @"[\\/:*?""<>|]", "_").Trim()) + OsSuffix();
+            var rel = Path.Combine("Drivers", vendor == "" ? "PC" : vendor, name.Trim());
+            string dest;
+            using (var d = new SaveFileDialog { Title = T("Salva i driver di questo PC (esclusi quelli Microsoft)", "Save this PC's drivers (Microsoft ones left out)"), InitialDirectory = Path.GetDirectoryName(Application.ExecutablePath), FileName = "Drivers " + (vendor == "" ? "PC" : vendor) + " " + name.Trim() + ".zip", Filter = "Zip (*.zip)|*.zip", DefaultExt = "zip", AddExtension = true })
+            {
+                if (d.ShowDialog(f) != DialogResult.OK) return;
+                dest = d.FileName;
+            }
+            // PowerShell come amministratore: Export-WindowsDriver lo richiede
+            var script = Convert.ToBase64String(Encoding.Unicode.GetBytes(ExportScript(dest, rel, vendor == "Microsoft")));
+            var p = new Process { EnableRaisingEvents = true, SynchronizingObject = f };
+            p.StartInfo = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + script) { UseShellExecute = true, Verb = "runas" };
+            p.Exited += (s2, e2) =>
+            {
+                bDrv.Enabled = true; bDrv.Text = T("Salva i driver...", "Save drivers...");
+                int code = p.ExitCode; p.Dispose();
+                if (code == 0)
+                {
+                    MessageBox.Show(f, T("Driver salvati in:", "Drivers saved in:") + "\r\n" + dest + "\r\n\r\n" + T("Per usarli estrai lo zip nella cartella del progetto di DeployBench, poi nella pagina Driver premi Rileggi cartella Drivers.", "To use them, extract the zip into your DeployBench project folder, then press Rescan Drivers folder on the Drivers page."), f.Text);
+                    try { Process.Start("explorer.exe", "/select,\"" + dest + "\""); } catch { }
+                }
+                else if (code == 2) MessageBox.Show(f, T("Su questo PC ci sono solo driver Microsoft: niente da salvare.", "This PC only has Microsoft drivers: nothing to save."), f.Text);
+                else MessageBox.Show(f, T("Driver non salvati.", "Drivers not saved."), f.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            };
+            bDrv.Enabled = false; bDrv.Text = T("Salvataggio...", "Saving...");
+            try { p.Start(); }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                bDrv.Enabled = true; bDrv.Text = T("Salva i driver...", "Save drivers..."); p.Dispose();
+                if (ex.NativeErrorCode != 1223) MessageBox.Show(f, ex.Message, f.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);   // 1223 = UAC annullato
+            }
+        };
+        f.Controls.Add(bId); f.Controls.Add(bFolder); f.Controls.Add(bSave); f.Controls.Add(bDrv); f.Controls.Add(bClose);
         f.CancelButton = bClose;
         f.Load += (s, e) =>
         {
-            bFolder.Left = bId.Right + 8; bSave.Left = bFolder.Right + 8;
-            f.ClientSize = new Size(Math.Max(grid.Right, cap.Right) + 20, bId.Bottom + 16);
+            bFolder.Left = bId.Right + 8; bSave.Left = bFolder.Right + 8; bDrv.Left = bSave.Right + 8;
+            f.ClientSize = new Size(Math.Max(Math.Max(grid.Right, cap.Right), bDrv.Right + 8 + bClose.Width) + 20, bId.Bottom + 16);
             bClose.Location = new Point(f.ClientSize.Width - bClose.Width - 20, y);
         };
         Application.Run(f);

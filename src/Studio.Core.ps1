@@ -1,7 +1,7 @@
 # DeployBench - Core: modello del progetto, percorsi, prerequisiti.
 # Un "progetto" e' un workspace OSDCloud con dentro studio.json (come una deployment share MDT).
 
-$script:StudioVersion = '0.8.5'
+$script:StudioVersion = '0.8.6'
 # Versione del modulo OSD con cui questa versione di DeployBench e' stata provata: installata da 'Installa' in Prerequisiti
 $script:StudioOsdTested = '26.11.26.1'
 $script:StudioRoot    = Split-Path -Parent $PSScriptRoot
@@ -14,7 +14,7 @@ $oldCfg = Join-Path $env:APPDATA 'OSDCloudStudio'; $newCfg = Join-Path $env:APPD
 if ((Test-Path $oldCfg) -and -not (Test-Path $newCfg)) { try { Copy-Item $oldCfg $newCfg -Recurse -ErrorAction Stop } catch {} }
 $script:SettingsFile = Join-Path $env:APPDATA 'DeployBench\settings.json'
 function Get-StudioSettings {
-    $s = [ordered]@{ Language = $null }   # primo avvio: decide Initialize-StudioLanguage dalla lingua di Windows
+    $s = [ordered]@{ Language = $null }   # primo avvio: decide Initialize-StudioLanguage
     if (Test-Path $script:SettingsFile) { try { $j = Get-Content $script:SettingsFile -Raw | ConvertFrom-Json; foreach ($p in $j.PSObject.Properties) { $s[$p.Name] = $p.Value } } catch {} }
     $s
 }
@@ -25,8 +25,8 @@ function Set-StudioSetting([string]$Name, $Value) {
 }
 function Initialize-StudioLanguage([string]$Language) {
     if (-not $Language) { $Language = (Get-StudioSettings).Language }
-    # primo avvio: italiano solo su un Windows in italiano, altrimenti inglese
-    if (-not $Language) { $Language = if ((Get-UICulture).TwoLetterISOLanguageName -eq 'it') { 'it' } else { 'en' } }
+    # primo avvio: inglese, anche su un Windows in italiano (si cambia da ? > Lingua / Language)
+    if (-not $Language) { $Language = 'en' }
     $script:Lang = $Language; $script:TrStrings = @{}; $script:TrPatterns = @()
     $file = Join-Path $script:StudioRoot "lang\$Language.json"
     if ($Language -eq 'it' -or -not (Test-Path $file)) { $script:Lang = 'it'; return }

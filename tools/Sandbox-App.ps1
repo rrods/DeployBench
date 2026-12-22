@@ -102,7 +102,7 @@ function Invoke-SbScript($s) {
                 Start-Sleep 2
             }
             $ti = Get-ScheduledTaskInfo -TaskName 'DeployBench-Prova'
-            Write-Host "  [task] $arg | avvio $($ti.LastRunTime) risultato $($ti.LastTaskResult) | $(@(Get-ChildItem $loc -Name) -join ', ')" -ForegroundColor DarkGray
+            Write-Host "  [task] $arg | start $($ti.LastRunTime) result $($ti.LastTaskResult) | $(@(Get-ChildItem $loc -Name) -join ', ')" -ForegroundColor DarkGray
             if (-not $res.TimedOut) { $res.ExitCode = [int]$ti.LastTaskResult }
             Unregister-ScheduledTask -TaskName 'DeployBench-Prova' -Confirm:$false -ErrorAction SilentlyContinue
         } else {

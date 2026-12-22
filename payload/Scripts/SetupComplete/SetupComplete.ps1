@@ -27,7 +27,7 @@ function Register-InstallAppsTask {
         $P = New-ScheduledTaskPrincipal -GroupId "S-1-5-32-544" -RunLevel Highest
         $S = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 8) -Priority 4   # 4 = normale (predefinita 7, lenta al primo accesso)
         Register-ScheduledTask -TaskName "OSDCloud-InstallApps" -Action $A -Trigger $T -Principal $P -Settings $S -Force | Out-Null
-        Write-Host "Attivita' OSDCloud-InstallApps registrata."
+        Write-Host "Task OSDCloud-InstallApps registered."
     }
 }
 
@@ -44,10 +44,10 @@ if (-not $Background) {
         # a meta' (e rifarebbe i passi al riavvio). In quel caso parte al prossimo avvio con il trigger AtStartup.
         $osdSc = "$env:SystemRoot\Setup\Scripts\SetupComplete.ps1"
         $restartAfter = (Test-Path $osdSc) -and ((Get-Content $osdSc -Raw -ErrorAction SilentlyContinue) -match 'Restart-Computer|Stop-Computer|shutdown(\.exe)?\s+/[rs]')
-        if ($restartAfter) { Write-Host "OSDCloud riavvia dopo SetupComplete: OSDCloud-Finish partira' al prossimo avvio." }
-        else { Start-ScheduledTask -TaskName "OSDCloud-Finish"; Write-Host "Attivita' OSDCloud-Finish avviata." }
-    } catch { Write-Host "ERRORE launcher: $($_.Exception.Message)" }
-    try { Register-InstallAppsTask } catch { Write-Host "ERRORE attivita' app: $($_.Exception.Message)" }
+        if ($restartAfter) { Write-Host "OSDCloud restarts after SetupComplete: OSDCloud-Finish will run at the next boot." }
+        else { Start-ScheduledTask -TaskName "OSDCloud-Finish"; Write-Host "Task OSDCloud-Finish started." }
+    } catch { Write-Host "ERROR launcher: $($_.Exception.Message)" }
+    try { Register-InstallAppsTask } catch { Write-Host "ERROR apps task: $($_.Exception.Message)" }
     Stop-Transcript | Out-Null
     exit 0
 }
@@ -67,7 +67,7 @@ try { $Deploy = Get-Content "$St\Deploy.json" -Raw -Encoding UTF8 | ConvertFrom-
 try { $Sel = Get-Content "$St\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json } catch {}
 $Root = $null
 $FinishErrors = New-Object System.Collections.ArrayList   # scritti in Finish.done: la finestra delle app li mostra
-function Add-FinishError([string]$Msg) { Write-Host "ERRORE: $Msg"; [void]$script:FinishErrors.Add($Msg) }
+function Add-FinishError([string]$Msg) { Write-Host "ERROR: $Msg"; [void]$script:FinishErrors.Add($Msg) }
 function Copy-LogsToUsb { if ($script:Root -and (Get-Command Test-StudioRootWriteAllowed -ErrorAction SilentlyContinue) -and (Test-StudioRootWriteAllowed $script:Root $script:Deploy) -and ((-not (Get-Command Test-StudioWritable -ErrorAction SilentlyContinue)) -or (Test-StudioWritable $script:Root))) { try { $d = Join-Path $script:Root ("OSDCloud\Logs\" + $env:COMPUTERNAME); New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item "$Logs\*.log" $d -Force -ErrorAction SilentlyContinue } catch {} } }
 
 try {
@@ -77,14 +77,14 @@ try {
     if (Get-Command Get-StudioScriptSeq -ErrorAction SilentlyContinue) { $custom = @($custom | Sort-Object @{ Expression = { $n = Get-StudioScriptSeq $Deploy 'SetupComplete' $_.Name; if ($n -gt 0) { $n } else { [int]::MaxValue } } }, Name) }
     foreach ($s in $custom) {
         $mark = "$Base\Custom.done\$($s.Name).ok"
-        if (Test-Path $mark) { Write-Host "Script personalizzato gia' eseguito: $($s.Name)"; continue }
-        if ((Get-Command Test-StudioCondition -ErrorAction SilentlyContinue) -and -not (Test-StudioCondition (Get-StudioScriptCondition $Deploy 'SetupComplete' $s.Name) $Sel $s.Name)) { Write-Host "Script personalizzato saltato (condizione falsa): $($s.Name)"; continue }
-        Write-Host "Script personalizzato: $($s.Name)"
+        if (Test-Path $mark) { Write-Host "Custom script already run: $($s.Name)"; continue }
+        if ((Get-Command Test-StudioCondition -ErrorAction SilentlyContinue) -and -not (Test-StudioCondition (Get-StudioScriptCondition $Deploy 'SetupComplete' $s.Name) $Sel $s.Name)) { Write-Host "Custom script skipped (condition is false): $($s.Name)"; continue }
+        Write-Host "Custom script: $($s.Name)"
         $env:DEPLOYBENCH_FILES = Join-Path $s.DirectoryName ("Allegati\" + $s.BaseName)   # file allegati (finestra Condizione)
         # In un processo a parte: un 'exit' nello script non chiude Finish, e c'e' un tempo massimo
         try { $p = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$($s.FullName)`"") -PassThru -NoNewWindow -WorkingDirectory $s.DirectoryName
               $c = if (Get-Command Wait-StudioProc -ErrorAction SilentlyContinue) { Wait-StudioProc $p 60 } else { $p.WaitForExit(); $p.ExitCode }
-              Write-Host "  uscita: $c"
+              Write-Host "  exit code: $c"
               if ($c -eq 0) { New-Item -ItemType Directory -Force "$Base\Custom.done" | Out-Null; Set-Content $mark (Get-Date -Format s) }
               else { Add-FinishError ((T "Script {0}: codice di uscita {1}") -f $s.Name, $c) } } catch { Add-FinishError "Script $($s.Name): $($_.Exception.Message)" }
         $env:DEPLOYBENCH_FILES = $null
@@ -98,13 +98,13 @@ try {
         $WaitUsb = "$St\WaitUsb.json"; $sw = [Diagnostics.Stopwatch]::StartNew()
         $Root = Find-StudioRoot
         if (-not $Root) {
-            Write-Host "Chiavetta non trovata: la cerco per 10 minuti"
+            Write-Host "USB stick not found: looking for it for 10 minutes"
             $why = @(); if ($Sel.DriverFolder -and -not (Test-Path "$Base\DriversInjected.txt")) { $why += 'Drivers' }; if (Test-Path "$St\UserState.txt") { $why += 'UserState' }; if ($Hash -and $Hash.Export) { $why += 'Autopilot' }; if (@($Sel.Apps).Count) { $why += 'Apps' }
             try { [ordered]@{ Since = (Get-Date).ToString('o'); Until = (Get-Date).AddMinutes(10).ToString('o'); Why = $why } | ConvertTo-Json | Set-Content $WaitUsb -Encoding UTF8 } catch {}
             while (-not $Root -and $sw.Elapsed.TotalMinutes -lt 10) { Start-Sleep 5; $Root = Find-StudioRoot }
             Remove-Item $WaitUsb -Force -ErrorAction SilentlyContinue
         }
-        if ($Root) { Write-Host "Chiavetta: $Root" } else { Add-FinishError (T "Chiavetta non trovata dopo 10 minuti (driver/dati utente dalla chiavetta non installati)") }
+        if ($Root) { Write-Host "USB stick: $Root" } else { Add-FinishError (T "Chiavetta non trovata dopo 10 minuti (driver/dati utente dalla chiavetta non installati)") }
     }
 
 
@@ -115,7 +115,7 @@ try {
     if ($HasSecrets) { Remove-Item "$St\Unattend.xml" -Force -ErrorAction SilentlyContinue }
     if ($Sel -and $Sel.Domain) {
         $cs = Get-CimInstance Win32_ComputerSystem
-        if ($cs.PartOfDomain) { Write-Host "Dominio: unito a $($cs.Domain)" } else { Add-FinishError ((T "PC NON unito al dominio {0} (vedi C:\Windows\debug\NetSetup.log)") -f $Sel.Domain) }
+        if ($cs.PartOfDomain) { Write-Host "Domain: joined to $($cs.Domain)" } else { Add-FinishError ((T "PC NON unito al dominio {0} (vedi C:\Windows\debug\NetSetup.log)") -f $Sel.Domain) }
     }
 
     # Dati utente (USMT): ripristino prima del primo accesso
@@ -145,7 +145,7 @@ try {
 
     # Attivita' al logon: finestra di avanzamento, internet, applicazioni
     # Di solito gia' registrata dal launcher; qui solo se mancasse
-    try { Register-InstallAppsTask } catch { Write-Host "ERRORE attivita' app: $($_.Exception.Message)" }
+    try { Register-InstallAppsTask } catch { Write-Host "ERROR apps task: $($_.Exception.Message)" }
     # Autopilot: CSV dell'hash sulla chiavetta; caricamento online al primo accesso (serve l'utente)
     if ($Hash -and $Hash.Export -and (Test-Path "$St\Autopilot-Hash.ps1")) { & "$St\Autopilot-Hash.ps1" -Export -Root $Root }
     $Audit = $Deploy -and $Deploy.Rules.Deploy.AuditMode -and $Deploy.Rules.Deploy.AuditAutopilot
@@ -158,34 +158,34 @@ try {
         $P = New-ScheduledTaskPrincipal -GroupId "S-1-5-32-544" -RunLevel Highest
         $S = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
         Register-ScheduledTask -TaskName "OSDCloud-AutopilotUpload" -Action $A -Trigger $T -Principal $P -Settings $S -Force | Out-Null
-        Write-Host "Attivita' OSDCloud-AutopilotUpload registrata."
+        Write-Host "Task OSDCloud-AutopilotUpload registered."
     }
     Copy-LogsToUsb
 
     # Driver: pnputil solo se l'integrazione in WinPE non e' avvenuta
     try {
-        if (Test-Path "$Base\DriversInjected.txt") { Write-Host "Driver gia' integrati in WinPE: $((Get-Content "$Base\DriversInjected.txt" -Raw).Trim())" }
+        if (Test-Path "$Base\DriversInjected.txt") { Write-Host "Drivers already added in WinPE: $((Get-Content "$Base\DriversInjected.txt" -Raw).Trim())" }
         elseif ($Sel -and $Sel.DriverFolder -and $Root) {
             $DriverSrc = Join-Path "$Root\OSDCloud\Drivers" $Sel.DriverFolder
             if (-not (Test-Path $DriverSrc)) { throw ((T "cartella driver mancante: {0}") -f $DriverSrc) }
-            Write-Host "Installazione driver: $($Sel.DriverFolder)"
+            Write-Host "Installing drivers: $($Sel.DriverFolder)"
             pnputil.exe /add-driver "$DriverSrc\*.inf" /subdirs /install
             Write-Host "pnputil exit code: $LASTEXITCODE"
-        } else { Write-Host "Nessun driver per modello da installare." }
+        } else { Write-Host "No model drivers to install." }
     } catch { Add-FinishError ((T "Driver: {0}") -f $_.Exception.Message) }
 
     # Nome computer: se l'unattend non l'ha applicato rinomino (effettivo al riavvio)
     try {
         $Want = if ($Sel) { [string]$Sel.ComputerName } else { '' }
-        if ($Want -and $Want -ne $env:COMPUTERNAME) { Rename-Computer -NewName $Want -Force -ErrorAction Stop; Write-Host "Computer rinominato in $Want (dopo il riavvio)." }
-        elseif ($Want) { Write-Host "Nome computer: $Want" }
+        if ($Want -and $Want -ne $env:COMPUTERNAME) { Rename-Computer -NewName $Want -Force -ErrorAction Stop; Write-Host "Computer renamed to $Want (after the restart)." }
+        elseif ($Want) { Write-Host "Computer name: $Want" }
     } catch { Add-FinishError ((T "Rinomina in {0} non riuscita: {1}") -f $Want, $_.Exception.Message) }
 
     # Password Wi-Fi salvata in chiaro da OSDCloud in WinPE: non deve restare sul PC
     Remove-Item "$Base\Configs\WiFi.JSON", "$Base\configs\WiFi.json" -Force -ErrorAction SilentlyContinue
     Set-Content $Done (ConvertTo-Json -Compress -InputObject ([ordered]@{ Done = (Get-Date -Format s); Errors = @($FinishErrors) }))
     Unregister-ScheduledTask -TaskName "OSDCloud-Finish" -Confirm:$false -ErrorAction SilentlyContinue
-    Write-Host "Finish completato$(if ($FinishErrors.Count) { " con $($FinishErrors.Count) errori" })."
+    Write-Host "Finish completed$(if ($FinishErrors.Count) { " with $($FinishErrors.Count) errors" })."
     Copy-LogsToUsb
     # A OOBE concluso: (1) l'unattend con credenziali in Panther si cancella solo ora (serviva per account e accesso
     # automatico); (2) l'account del wizard deve essere amministratore: nell'unattend il gruppo e' scritto per nome
@@ -201,15 +201,15 @@ try {
         }
         if ($HasSecrets) {
             foreach ($u in "$env:SystemRoot\Panther\Unattend\Unattend.xml", "$env:SystemRoot\Panther\unattend.xml") { Remove-Item $u -Force -ErrorAction SilentlyContinue }
-            Write-Host "Unattend con credenziali rimosso da Panther (dopo $([int]$sw.Elapsed.TotalMinutes) min)."
+            Write-Host "Unattend with credentials removed from Panther (after $([int]$sw.Elapsed.TotalMinutes) min)."
         }
         if ($WantAdmin) {
             try {
                 $sam = if (Get-Command Get-StudioSamName -ErrorAction SilentlyContinue) { Get-StudioSamName ([string]$Sel.UserName) } else { [string]$Sel.UserName }
                 $lu = Get-LocalUser -Name $sam -ErrorAction Stop
                 $isAdmin = @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue | Where-Object { $_.SID -eq $lu.SID }).Count -gt 0
-                if (-not $isAdmin) { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $lu -ErrorAction Stop; Write-Host "$sam aggiunto agli amministratori (per SID)." }
-            } catch { Write-Host "Account $($Sel.UserName): verifica amministratori non riuscita: $($_.Exception.Message)" }
+                if (-not $isAdmin) { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $lu -ErrorAction Stop; Write-Host "$sam added to the administrators (by SID)." }
+            } catch { Write-Host "Account $($Sel.UserName): administrators check failed: $($_.Exception.Message)" }
         }
     }
 
@@ -241,17 +241,17 @@ try {
                     [void]$col.Add($u); Write-Host "Windows Update: $($u.Title)"
                 }
             }
-            if ($col.Count -eq 0) { Write-Host "Windows Update: nessun aggiornamento da installare." }
+            if ($col.Count -eq 0) { Write-Host "Windows Update: no updates to install." }
             else {
-                Write-Host "Windows Update: download di $($col.Count) aggiornamenti..."
+                Write-Host "Windows Update: downloading $($col.Count) updates..."
                 $dl = $ses.CreateUpdateDownloader(); $dl.Updates = $col; [void]$dl.Download()
-                Write-Host "Windows Update: installazione..."
+                Write-Host "Windows Update: installing..."
                 $ins = $ses.CreateUpdateInstaller(); $ins.Updates = $col; $ir = $ins.Install()
-                Write-Host "Windows Update: esito $($ir.ResultCode) (2 = riuscito), riavvio necessario: $($ir.RebootRequired) ($([int]$sw.Elapsed.TotalMinutes) min)"
+                Write-Host "Windows Update: result $($ir.ResultCode) (2 = succeeded), restart needed: $($ir.RebootRequired) ($([int]$sw.Elapsed.TotalMinutes) min)"
             }
         } catch { Write-Host "Windows Update: $($_.Exception.Message)" }
         finally { Remove-Item $WuMark -Force -ErrorAction SilentlyContinue }
     }
 }
-catch { Write-Host "ERRORE: $($_.Exception.Message)" }
+catch { Write-Host "ERROR: $($_.Exception.Message)" }
 finally { Copy-LogsToUsb; Stop-Transcript | Out-Null; $Mutex.ReleaseMutex() }

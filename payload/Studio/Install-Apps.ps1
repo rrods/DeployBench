@@ -19,8 +19,8 @@ if (-not $Demo) {
     Start-Transcript -Path $Log -Append | Out-Null
 }
 # Tempi di avvio (per capire i ritardi al primo accesso): secondi dall'avvio di Explorer, cioe' dall'arrivo al desktop
-function Write-StartTime([string]$What) { try { $ex = @(Get-Process explorer -ErrorAction Stop | Sort-Object StartTime)[0].StartTime; Write-Host ("{0}: {1:0} s dopo l'arrivo al desktop ({2:HH:mm:ss})" -f $What, ((Get-Date) - $ex).TotalSeconds, (Get-Date)) } catch {} }
-if (-not $Demo) { Write-StartTime 'Avvio script' }
+function Write-StartTime([string]$What) { try { $ex = @(Get-Process explorer -ErrorAction Stop | Sort-Object StartTime)[0].StartTime; Write-Host ("{0}: {1:0} s after reaching the desktop ({2:HH:mm:ss})" -f $What, ((Get-Date) - $ex).TotalSeconds, (Get-Date)) } catch {} }
+if (-not $Demo) { Write-StartTime 'Script start' }
 
 $Mutex = New-Object System.Threading.Mutex($false, "Global\OSDCloudInstallApps")
 $own = try { $Mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $true }
@@ -259,11 +259,11 @@ function Invoke-StudioDemote {
                 if ($lu -and $lu.Enabled) { $otherAdmin = $true; break }
             }
         } catch { $otherAdmin = $false }   # elenco illeggibile (SID orfani): meglio lasciarlo amministratore
-        if (-not $joined -and -not $otherAdmin) { Write-Host "Utente standard: $sam resta amministratore, e' l'unico amministratore attivo del PC."; $script:Notes += (T "{0} resta amministratore: nessun altro amministratore attivo sul PC") -f $sam; return }
+        if (-not $joined -and -not $otherAdmin) { Write-Host "Standard user: $sam stays administrator, it is the only active administrator of this PC."; $script:Notes += (T "{0} resta amministratore: nessun altro amministratore attivo sul PC") -f $sam; return }
         try { Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $u -ErrorAction Stop } catch {}
         Remove-LocalGroupMember -SID 'S-1-5-32-544' -Member $u -ErrorAction Stop
-        Write-Host "$sam tolto dagli amministratori (utente standard dal prossimo accesso)."
-    } catch { Write-Host "Utente standard: rimozione dagli amministratori non riuscita: $($_.Exception.Message)" }
+        Write-Host "$sam removed from the administrators (standard user from the next sign-in)."
+    } catch { Write-Host "Standard user: removal from the administrators failed: $($_.Exception.Message)" }
 }
 
 # Log del deploy: sempre in C:\Windows\Logs\DeployBench; sulla chiavetta (OSDCloud\Logs\<PC>) solo se il progetto lo chiede
@@ -342,12 +342,12 @@ function Stop-BgScripts {
     foreach ($b in $script:BgScripts) {
         try {
             if ($b.Proc.HasExited) {
-                Write-Host "Script $($b.Name): gia' terminato, uscita: $($b.Proc.ExitCode)"
+                Write-Host "Script $($b.Name): already finished, exit code: $($b.Proc.ExitCode)"
                 if ($b.Proc.ExitCode -ne 0) { $script:Failed += (T "Script {0} (codice {1})") -f $b.Name, $b.Proc.ExitCode }
             } else {
                 & "$env:SystemRoot\System32\taskkill.exe" /PID $b.Proc.Id /T /F 2>$null | Out-Null
                 [void]$b.Proc.WaitForExit(5000)
-                Write-Host "Script $($b.Name): chiuso a fine installazione"
+                Write-Host "Script $($b.Name): closed at the end of the installation"
             }
             if (Test-Path $b.Out) { $txt = (Get-Content $b.Out -Raw -Encoding Oem -ErrorAction SilentlyContinue); if ($txt -and $txt.Trim()) { Write-Host (($txt.Trim() -split "`r?`n" | Select-Object -Last 40 | ForEach-Object { "  | $_" }) -join "`r`n") }; Remove-Item $b.Out -Force -ErrorAction SilentlyContinue }
         } catch { Write-Host "Script $($b.Name): $_" }
@@ -379,22 +379,22 @@ function Invoke-Step {
             $P = Start-Process @Params
             $TimedOut = Wait-Proc $P $TimeoutMin
             if ($TimedOut -or $P.ExitCode -ne 1618 -or $try -eq 10) { break }
-            Write-Host "$Name : altra installazione in corso (1618), nuovo tentativo $($try + 1) fra 30 s"
+            Write-Host "$Name : another installation is running (1618), retry $($try + 1) in 30 s"
             Wait-Ms 30000
         }
         if ($TimedOut) {
-            if ($SoftTimeout) { Write-Host "$Name : tempo massimo raggiunto, proseguo." }
+            if ($SoftTimeout) { Write-Host "$Name : time limit reached, going on." }
             else { throw ((T "Timeout dopo {0} minuti") -f $TimeoutMin) }
         }
         else {
             if ($P.ExitCode -notin $OkCodes) { throw "Exit code $($P.ExitCode)" }
-            Write-Host "$Name completato (exit code $($P.ExitCode))"
+            Write-Host "$Name completed (exit code $($P.ExitCode))"
             # 3010 / 1641 = riuscito, ma serve un riavvio per finire: lo dice il riepilogo finale
             if ($P.ExitCode -in 3010, 1641) { $script:RebootFor += $Name }
         }
     }
     catch {
-        Write-Host "ERRORE $Name : $($_.Exception.Message)"
+        Write-Host "ERROR $Name : $($_.Exception.Message)"
         $script:Failed += $Name
     }
 }
@@ -424,17 +424,17 @@ try {
     if ($PrevState) {
         $prev = @($PrevState.Failed | Where-Object { $_ })
         if (-not $prev.Count) { $prev = @(T "operazioni non completate") }
-        Write-Host ("Giro precedente incompleto: " + ($prev -join "; "))
+        Write-Host ("Previous run incomplete: " + ($prev -join "; "))
         $Form.Hide()
         $retry = Show-IncompletePrompt $prev
         if (-not $retry) {
-            Write-Host "L'utente ha scelto di non riprovare: pulizia completa."
+            Write-Host "The user chose not to retry: full cleanup."
             Invoke-StudioDemote
             Remove-DeployLeftovers
             $script:Abandoned = $true
             throw [System.OperationCanceledException]::new("rinunciato")
         }
-        Write-Host "Nuovo tentativo (gia' fatti: $($script:DoneKeys -join ', '))"
+        Write-Host "Retry (already done: $($script:DoneKeys -join ', '))"
         if (Test-Desk 'ProgressWindow') { Set-Corner; $Form.Show() }
     }
 
@@ -474,7 +474,7 @@ try {
             if ((-not $t -or $t.State -ne 'Running') -and $sw.Elapsed.TotalSeconds -gt 90) { break }
             Wait-Ms 1000
         }
-        Write-Host ("Attesa driver: {0:0} s (Finish.done presente: {1})" -f $sw.Elapsed.TotalSeconds, (Test-Path $Done))
+        Write-Host ("Waited for drivers: {0:0} s (Finish.done present: {1})" -f $sw.Elapsed.TotalSeconds, (Test-Path $Done))
     }
     if (-not $Demo) {
         if (Test-Path $Done) {
@@ -499,7 +499,7 @@ try {
     # ---- 2. Internet: chiedo solo se non c'e' gia' connessione ----
     if ((Test-Desk 'AskInternet') -and -not (Test-Path "$Base\InternetAsked")) {
         Set-Status (T "Connessione a internet") (T "Verifica della connessione...") $G.Wifi $C.Accent
-        if (Test-Internet) { Write-Host "Gia' connesso a internet." }
+        if (Test-Internet) { Write-Host "Already connected to the internet." }
         else {
             $Form.Hide()
             Show-InternetPrompt
@@ -509,7 +509,7 @@ try {
         # Segnato solo con la connessione attiva: a un nuovo tentativo senza rete la domanda ricompare
         $online = Test-Internet
         if ($online) { Set-Content "$Base\InternetAsked" (Get-Date -Format s) }
-        Write-Host ("Internet: " + $(if ($online) { "connesso" } else { "non connesso" }))
+        Write-Host ("Internet: " + $(if ($online) { "connected" } else { "not connected" }))
     }
 
     # ---- 3. Applicazioni ----
@@ -528,7 +528,7 @@ try {
 
     $Catalog = @()
     if (Test-Path "$Cache\Apps.json") { $Catalog = @((Get-Content "$Cache\Apps.json" -Raw -Encoding UTF8 | ConvertFrom-Json).Apps) }
-    else { Write-Host "Catalogo applicazioni non trovato."; $Failed += T "Catalogo applicazioni non trovato" }
+    else { Write-Host "Application catalog not found."; $Failed += T "Catalogo applicazioni non trovato" }
 
     $SelIds = $null
     if (Test-Path "$Cache\DeploymentSelection.json") {
@@ -536,14 +536,14 @@ try {
         if ($sj.PSObject.Properties.Name -contains 'Apps') { $SelIds = @($sj.Apps) }
     }
     # Senza la selezione del wizard non si installa nulla (non tutto il catalogo)
-    if ($null -eq $SelIds) { $SelIds = @(); if (-not $Demo) { Write-Host "Selezione delle app non trovata."; $Failed += T "Selezione delle app non trovata (Selection.json)" } }
+    if ($null -eq $SelIds) { $SelIds = @(); if (-not $Demo) { Write-Host "App selection not found."; $Failed += T "Selezione delle app non trovata (Selection.json)" } }
     $Selected = @($Catalog | Where-Object { $SelIds -contains $_.Id })
     # Ordine di installazione: prima le app con Ordine (1, 2, 3...), poi le altre nell'ordine del catalogo
     $ix = 0; $Selected = @($Selected | ForEach-Object { [pscustomobject]@{ A = $_; K = $(if ([int]$_.Order -gt 0) { [int]$_.Order } else { 1000000 }); I = $ix++ } } | Sort-Object K, I | ForEach-Object { $_.A })
     $Skip = @($Selected | Where-Object { $script:DoneKeys -contains "App:$($_.Id)" })
-    if ($Skip.Count) { Write-Host ("Gia' installate al giro precedente: " + (($Skip | ForEach-Object { $_.Name }) -join ", ")) }
+    if ($Skip.Count) { Write-Host ("Already installed in the previous run: " + (($Skip | ForEach-Object { $_.Name }) -join ", ")) }
     $Selected = @($Selected | Where-Object { $script:DoneKeys -notcontains "App:$($_.Id)" })
-    Write-Host ("Applicazioni selezionate: " + (($Selected | ForEach-Object { $_.Name }) -join ", "))
+    Write-Host ("Selected applications: " + (($Selected | ForEach-Object { $_.Name }) -join ", "))
 
     # Totale ricalcolato con il catalogo vero (prima poteva mancare Apps.json)
     $appUnits = 0; foreach ($a in $Selected) { $appUnits += Get-AppWeight $a }
@@ -561,7 +561,7 @@ try {
         if (Get-Command Get-StudioScriptSeq -ErrorAction SilentlyContinue) { $DeskScripts = @($DeskScripts | Sort-Object @{ Expression = { $n = Get-StudioScriptSeq $DjC 'Desktop' $_.Name; if ($n -gt 0) { $n } else { [int]::MaxValue } } }, Name) }
         $SjC = Get-Content "$StudioDir\Selection.json" -Raw -Encoding UTF8 | ConvertFrom-Json
         if ((Get-Command Test-StudioCondition -ErrorAction SilentlyContinue) -and $DjC.ScriptConditions) {
-            $DeskScripts = @($DeskScripts | Where-Object { $ok = Test-StudioCondition (Get-StudioScriptCondition $DjC 'Desktop' $_.Name) $SjC $_.Name; if (-not $ok) { Write-Host "Script desktop saltato (condizione falsa): $($_.Name)" }; $ok })
+            $DeskScripts = @($DeskScripts | Where-Object { $ok = Test-StudioCondition (Get-StudioScriptCondition $DjC 'Desktop' $_.Name) $SjC $_.Name; if (-not $ok) { Write-Host "Desktop script skipped (condition is false): $($_.Name)" }; $ok })
         }
     } catch {}
     if ($Demo) { $DeskScripts = @() }
@@ -579,7 +579,7 @@ try {
             [void]$script:DeskQueue.Remove($q); $s = $q.File; $script:DeskK++
             Set-Status ("Script: " + $s.BaseName) ((T "Script {0} di {1}") -f $script:DeskK, $script:DeskTotal) $G.App $C.Accent
             Show-Overall
-            Write-Host "Script desktop: $($s.FullName)$(if ($q.When) { " ($($q.When))" })"
+            Write-Host "Desktop script: $($s.FullName)$(if ($q.When) { " ($($q.When))" })"
             try {
                 # Senza console (CreateNoWindow) ma NON con -WindowStyle Hidden: quello nasconde anche la prima finestra
                 # dello script (moduli WinForms/WPF, richieste password) e lo script resta li' invisibile.
@@ -608,7 +608,7 @@ try {
                     $sw = [Diagnostics.Stopwatch]::StartNew()
                     while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 3) { Pump; Start-Sleep -Milliseconds 40 }
                     if (-not $p.HasExited) {
-                        Write-Host "  resta attivo durante l'installazione"
+                        Write-Host "  stays running during the installation"
                         $script:BgScripts += [pscustomobject]@{ Name = $s.Name; Proc = $p; Out = $out }
                         $env:DEPLOYBENCH_FILES = $null
                         Add-Overall 1
@@ -621,10 +621,10 @@ try {
                 if (Test-Path $out) { $txt = (Get-Content $out -Raw -Encoding Oem -ErrorAction SilentlyContinue); if ($txt -and $txt.Trim()) { Write-Host (($txt.Trim() -split "`r?`n" | Select-Object -Last 40 | ForEach-Object { "  | $_" }) -join "`r`n") }; Remove-Item $out -Force -ErrorAction SilentlyContinue }
                 if ($late) { Write-Host "  tempo massimo (60 min) superato: script interrotto"; $script:Failed += (T "Script {0} (oltre 60 minuti)") -f $s.Name }
                 else {
-                    Write-Host "  uscita: $($p.ExitCode)"
+                    Write-Host "  exit code: $($p.ExitCode)"
                     if ($p.ExitCode -ne 0) { $script:Failed += (T "Script {0} (codice {1})") -f $s.Name, $p.ExitCode } else { $script:DoneKeys += "Script:$($s.Name)" }
                 }
-            } catch { Write-Host "  errore: $_"; $script:Failed += "Script $($s.Name)" }
+            } catch { Write-Host "  error: $_"; $script:Failed += "Script $($s.Name)" }
             Save-Progress
             Add-Overall 1
         }
@@ -636,18 +636,18 @@ try {
         function Copy-AppFiles($a) {
             $dst = Join-Path $Apps $a.Folder
             if (-not $Src) {
-                if (-not (Test-Path $dst)) { Write-Host "Chiavetta non trovata e $($a.Name) non presente in locale."; $script:Failed += (T "Copia {0}") -f $a.Name }
+                if (-not (Test-Path $dst)) { Write-Host "USB stick not found and $($a.Name) is not on this PC."; $script:Failed += (T "Copia {0}") -f $a.Name }
                 return $false
             }
             $from = Join-Path $Src ("OSDCloud\Apps\" + $a.Folder)
             if (-not (Test-Path $from)) {
-                if (-not (Test-Path $dst)) { Write-Host "Cartella non trovata sulla chiavetta: $from"; $script:Failed += (T "Copia {0}") -f $a.Name }
+                if (-not (Test-Path $dst)) { Write-Host "Folder not found on the USB stick: $from"; $script:Failed += (T "Copia {0}") -f $a.Name }
                 return $false
             }
             $needMB = [double]$a.SizeMB
             try { $freeMB = [IO.DriveInfo]::new($env:SystemDrive).AvailableFreeSpace / 1MB } catch { $freeMB = 0 }
             if ($needMB -gt 0 -and $freeMB -gt 0 -and $needMB + 2048 -gt $freeMB) {
-                Write-Host ("ERRORE copia {0}: servono {1:0} MB, liberi {2:0} MB" -f $a.Name, $needMB, $freeMB)
+                Write-Host ("ERROR copying {0}: {1:0} MB needed, {2:0} MB free" -f $a.Name, $needMB, $freeMB)
                 $script:Failed += (T "Copia {0}: spazio insufficiente sul disco di Windows") -f $a.Name; return $false
             }
             $Detail.Text = (T "Copia di {0} dalla chiavetta...") -f $a.Name
@@ -655,7 +655,7 @@ try {
             $P = Start-Process "$env:SystemRoot\System32\robocopy.exe" `
                 -ArgumentList ('"' + $from + '" "' + $dst + '" /E /R:2 /W:3 /NFL /NDL /NP') -PassThru -WindowStyle Hidden
             $to = Wait-Proc $P ([int](60 + $needMB / 1024 * 4))   # 60 minuti + 4 per GB (chiavette lente)
-            if ($to -or $P.ExitCode -ge 8) { Write-Host "ERRORE copia $($a.Name)"; $script:Failed += (T "Copia {0}") -f $a.Name }
+            if ($to -or $P.ExitCode -ge 8) { Write-Host "ERROR copying $($a.Name)"; $script:Failed += (T "Copia {0}") -f $a.Name }
             return $true
         }
         Add-Overall 1
@@ -682,14 +682,14 @@ try {
                 $dsel = $null; if ($sj -and $sj.AppDest) { $pp = $sj.AppDest.PSObject.Properties[[string]$a.Id]; if ($pp) { $dsel = $pp.Value } }
                 $root = Resolve-StudioDestRoot $dsel
                 if (-not $root) {
-                    Write-Host "  disco scelto non trovato ($([string]$dsel.Label) $([string]$dsel.Letter):): uso $env:SystemDrive"
+                    Write-Host "  chosen disk not found ($([string]$dsel.Label) $([string]$dsel.Letter):): using $env:SystemDrive"
                     $script:Failed += (T "{0}: disco scelto non trovato, installata su {1}") -f $a.Name, $env:SystemDrive; $FailBefore = $Failed.Count
                     $root = "$env:SystemDrive"
                 }
                 $dir = Get-StudioAppDestPath $root $a
-                try { New-Item -ItemType Directory -Force $dir -ErrorAction Stop | Out-Null } catch { Write-Host "  cartella non creata: $_" }
+                try { New-Item -ItemType Directory -Force $dir -ErrorAction Stop | Out-Null } catch { Write-Host "  folder not created: $_" }
                 $env:DEPLOYBENCH_DEST = $dir; $AppArgs = $AppArgs.Replace('{Dest}', $(if ($dir -match '^[A-Za-z]:\\$') { $dir } else { $dir.TrimEnd('\') }))
-                Write-Host "  destinazione: $dir"
+                Write-Host "  destination: $dir"
                 # Elenco per gli script del desktop (collegamenti, librerie...): C:\OSDCloud\Studio\AppDest.json, Id = cartella
                 try { $ad = @{}; if (Test-Path "$StudioDir\AppDest.json") { (Get-Content "$StudioDir\AppDest.json" -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $ad[$_.Name] = $_.Value } }
                       $ad[[string]$a.Id] = $dir; $ad | ConvertTo-Json | Set-Content "$StudioDir\AppDest.json" -Encoding UTF8 } catch {}
@@ -720,9 +720,9 @@ try {
                             if (& $OfficeBusy) { $idle.Restart() }
                             Wait-Ms 2000
                         }
-                        Write-Host ("Office: verifica dopo {0:0} s" -f $osw.Elapsed.TotalSeconds)
+                        Write-Host ("Office: checked after {0:0} s" -f $osw.Elapsed.TotalSeconds)
                         if (-not ($Word | Where-Object { Test-Path $_ }) -and -not (& $C2R)) {
-                            Write-Host "Office: nessun prodotto Click-to-Run installato (installazione terminata o tempo massimo raggiunto)."
+                            Write-Host "Office: no Click-to-Run product installed (installer ended or time limit reached)."
                             $Failed += (T "{0} (Office non risulta installato)") -f $a.Name
                         }
                     }
@@ -736,8 +736,8 @@ try {
             if ($Failed.Count -eq $FailBefore -and ([string]$a.Verify).Trim() -and (Get-Command Get-StudioVerifyMissing -ErrorAction SilentlyContinue)) {
                 $vsw = [Diagnostics.Stopwatch]::StartNew()
                 do { $miss = @(Get-StudioVerifyMissing ([string]$a.Verify) ([string]$env:DEPLOYBENCH_DEST)); if (-not $miss.Count) { break }; Wait-Ms 3000 } while ($vsw.Elapsed.TotalSeconds -lt 60)
-                if ($miss.Count) { Write-Host "  verifica non riuscita, manca: $($miss -join '; ')"; $script:Failed += (T "{0}: installazione non verificata, manca {1}") -f $a.Name, ($miss -join '; ') }
-                else { Write-Host "  verifica: ok" }
+                if ($miss.Count) { Write-Host "  verify failed, missing: $($miss -join '; ')"; $script:Failed += (T "{0}: installazione non verificata, manca {1}") -f $a.Name, ($miss -join '; ') }
+                else { Write-Host "  verify: ok" }
             }
             $env:DEPLOYBENCH_DEST = $null
             if ($copied) { Remove-Item (Join-Path $Apps $a.Folder) -Recurse -Force -ErrorAction SilentlyContinue }   # copia dell'installer: non serve piu'
@@ -748,7 +748,7 @@ try {
         Invoke-DeskScripts ('after:' + $Selected[$Selected.Count - 1].Id)
     }
     else {
-        Write-Host "Nessuna applicazione da installare."
+        Write-Host "No applications to install."
     }
 
     # Script personalizzati sul desktop rimasti (predefinito: dopo tutte le app)
@@ -763,7 +763,7 @@ try {
         if ($deskSteps.Count) {
             Set-Status (T "Passi della sequenza") ((T "{0} passi") -f $deskSteps.Count) $G.App $C.Accent
             # Riusciti tutti una volta: a un nuovo tentativo (per altre app fallite) non si rifanno
-            if ($script:DoneKeys -contains 'Steps:Desktop') { Write-Host "Passi della sequenza gia' eseguiti." }
+            if ($script:DoneKeys -contains 'Steps:Desktop') { Write-Host "Task sequence steps already run." }
             else {
                 $f0 = $Failed.Count
                 try { foreach ($e in @(Invoke-StudioSteps $DeployAll $SelAll 'Desktop' (Find-StudioRoot))) { if ($e) { $Failed += (T "Passo {0}") -f $e } } } catch { $Failed += $_.Exception.Message }
@@ -795,7 +795,7 @@ try {
 }
 catch [System.OperationCanceledException] { }
 catch {
-    Write-Host "ERRORE imprevisto: $($_.Exception.Message)"
+    Write-Host "UNEXPECTED ERROR: $($_.Exception.Message)"
     $Failed += (T "Errore imprevisto: {0}") -f $_.Exception.Message
 }
 
@@ -803,7 +803,7 @@ Stop-BgScripts   # anche dopo un errore imprevisto o se la finestra e' stata chi
 
 # Qualcosa e' fallito: al prossimo accesso si chiede se riprovare (solo quello che manca) o rinunciare
 if ($Failed.Count -gt 0 -and -not $Demo -and -not $script:Abandoned) {
-    try { @{ Date = (Get-Date -Format s); Failed = @($Failed); Done = @($script:DoneKeys | Select-Object -Unique) } | ConvertTo-Json | Set-Content $StateFile -Encoding UTF8 } catch { Write-Host "Stato non salvato: $_" }
+    try { @{ Date = (Get-Date -Format s); Failed = @($Failed); Done = @($script:DoneKeys | Select-Object -Unique) } | ConvertTo-Json | Set-Content $StateFile -Encoding UTF8 } catch { Write-Host "State not saved: $_" }
 }
 # ===================== Riepilogo finale (nella stessa finestra) =====================
 try {

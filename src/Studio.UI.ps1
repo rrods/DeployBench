@@ -966,7 +966,7 @@ $UI.MnuExit.Add_Click({ $Win.Close() })
 $UI.MnuValidate.Add_Click({ if ($script:Project) { Show-Page 'PgOverview'; $UI.OvValidate.RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Button]::ClickEvent))) } })
 $UI.MnuPcId.Add_Click({
     $exe = Get-StudioPcIdExe
-    if ($exe) { Start-Process $exe } else { Show-Msg "Impossibile creare IdentificaPC.exe: csc.exe di .NET Framework 4 non trovato." 'Warning' }
+    if ($exe) { if ($script:Lang -eq 'it') { Start-Process $exe '/it' } else { Start-Process $exe } } else { Show-Msg "Impossibile creare IdentificaPC.exe: csc.exe di .NET Framework 4 non trovato." 'Warning' }
 })
 $UI.MnuOpenWs.Add_Click({ if ($script:Project) { New-Item -ItemType Directory -Force $script:Project.Workspace | Out-Null; Start-Process explorer.exe $script:Project.Workspace } })
 $UI.MnuOpenLogs.Add_Click({ if ($script:Project) { Start-Process explorer.exe (Get-StudioJobDir $script:Project) } })
@@ -1194,12 +1194,14 @@ $UI.DrvExport.Add_Click({
     $d = $script:LocalDevice
     $v = Get-StudioVendorKey $d.Manufacturer
     if (-not $d.HardwareId) { Show-Msg "Questo PC non espone un codice hardware utilizzabile: la cartella non verra' scelta in automatico, il tecnico la selezionera' dalla lista." 'Warning' | Out-Null }
-    $label = Read-Input "Esporta i driver di terze parti di questo PC (ID $($d.HardwareId)).`nDescrizione del modello (solo per riconoscerlo):" (($d.Friendly -replace '[\\/:*?"<>|]', '').Trim())
+    # " W10" / " W11" alla fine: cosi' i profili *W10 e *W11 trovano la cartella (si puo' togliere dal nome)
+    $os = if ([Environment]::OSVersion.Version.Build -ge 22000) { ' W11' } else { ' W10' }
+    $label = Read-Input "Esporta i driver di terze parti di questo PC (ID $($d.HardwareId)).`nDescrizione del modello (solo per riconoscerlo):" (($d.Friendly -replace '[\\/:*?"<>|]', '').Trim() + $os)
     if (-not $label) { return }
     $m = (@($d.HardwareId, $label.Trim()) | Where-Object { $_ }) -join ' - '
     $dest = Join-Path $script:Project.Workspace "Drivers\$v\$m"
     Add-TableRow 'Custom' @{ Vendor = $v; Model = $m; Inf = ''; Source = 'Export-WindowsDriver (questo PC)' }
-    Start-Action 'Custom' "Esporta driver di questo PC" @{ Body = "    New-Item -ItemType Directory -Force -Path $(ConvertTo-PSLiteral $dest) | Out-Null`r`n    Export-WindowsDriver -Online -Destination $(ConvertTo-PSLiteral $dest) | Select-Object ClassName, ProviderName, Version | Format-Table -AutoSize | Out-Host" } -NoOSD -NoSync
+    Start-Action 'Custom' "Esporta driver di questo PC" @{ Body = (Get-StudioDriverExportBody $dest ($v -eq 'Microsoft')) } -NoOSD -NoSync
 })
 # Rimuovi: la cartella dei driver va tolta anche dal progetto, altrimenti Salva e la build la copiano ancora
 # nell'ISO (Media) e il wizard continua a usarla. Si chiede: Si' = riga + cartella nel Cestino, No = solo dall'elenco

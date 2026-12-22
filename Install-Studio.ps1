@@ -31,7 +31,7 @@ Get-ChildItem $src -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
 # 1. File del programma (rispecchiati: i file di versioni precedenti vengono rimossi)
 New-Item -ItemType Directory -Force $Destination | Out-Null
 foreach ($d in 'src', 'payload', 'lang', 'docs', 'tools', 'assets') {
-    if (Test-Path (Join-Path $src $d)) { robocopy (Join-Path $src $d) (Join-Path $Destination $d) /MIR /NJH /NJS /NFL /NDL /NP /R:1 /W:1 | Out-Null; if ($LASTEXITCODE -ge 8) { throw "Copia di $d non riuscita (robocopy $LASTEXITCODE)." } }
+    if (Test-Path (Join-Path $src $d)) { robocopy (Join-Path $src $d) (Join-Path $Destination $d) /MIR /NJH /NJS /NFL /NDL /NP /R:1 /W:1 | Out-Null; if ($LASTEXITCODE -ge 8) { throw "Copy of $d failed (robocopy $LASTEXITCODE)." } }
 }
 foreach ($f in 'DeployBench.ps1', 'Install-Studio.ps1', 'Uninstall-Studio.ps1', 'README.md', 'LICENSE') {
     if (Test-Path (Join-Path $src $f)) { Copy-Item (Join-Path $src $f) $Destination -Force }
@@ -72,9 +72,9 @@ Set-ItemProperty $key -Name EstimatedSize -Value $size -Type DWord
 Set-ItemProperty $key -Name NoModify -Value 1 -Type DWord
 Set-ItemProperty $key -Name NoRepair -Value 1 -Type DWord
 
-Write-Host "Installato. Collegamenti: $($links -join '; ')" -ForegroundColor Green
+Write-Host "Installed. Shortcuts: $($links -join '; ')" -ForegroundColor Green
 if (-not $Quiet) {
     Add-Type -AssemblyName PresentationFramework
-    $r = [System.Windows.MessageBox]::Show("DeployBench $ver installato in:`n$Destination`n`nAvviarlo ora?`n`n(Installed. Start it now?)", 'DeployBench', 'YesNo', 'Information')
+    $r = [System.Windows.MessageBox]::Show("DeployBench $ver installed in:`n$Destination`n`nStart it now?", 'DeployBench', 'YesNo', 'Information')
     if ($r -eq 'Yes') { Start-Process $exe }
 }

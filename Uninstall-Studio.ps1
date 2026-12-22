@@ -25,7 +25,7 @@ if (-not $isAdmin -or $inside) {
 
 Add-Type -AssemblyName PresentationFramework
 if (-not $Quiet) {
-    $r = [System.Windows.MessageBox]::Show("Disinstallare DeployBench da:`n$InstallDir ?`n`nI progetti e i template restano.`n`n(Uninstall DeployBench? Projects and templates are kept.)", 'DeployBench', 'YesNo', 'Question')
+    $r = [System.Windows.MessageBox]::Show("Uninstall DeployBench from:`n$InstallDir ?`n`nProjects and templates are kept.", 'DeployBench', 'YesNo', 'Question')
     if ($r -ne 'Yes') { return }
 }
 # Solo la finestra principale (powershell avviato con DeployBench.ps1): le console delle
@@ -49,6 +49,6 @@ if ($InstallDir -and (Test-Path (Join-Path $InstallDir 'DeployBench.ps1')) -and 
 Remove-Item $key -Recurse -Force -ErrorAction SilentlyContinue
 
 if (-not $Quiet) {
-    $left = if (Test-Path $InstallDir) { "`n`nNon e' stato possibile rimuovere del tutto $InstallDir (file in uso?)." } else { '' }
-    [System.Windows.MessageBox]::Show("DeployBench e' stato disinstallato.$left", 'DeployBench', 'OK', 'Information') | Out-Null
+    $left = if (Test-Path $InstallDir) { "`n`n$InstallDir could not be removed completely (files in use?)." } else { '' }
+    [System.Windows.MessageBox]::Show("DeployBench has been uninstalled.$left", 'DeployBench', 'OK', 'Information') | Out-Null
 }
