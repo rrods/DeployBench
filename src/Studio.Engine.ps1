@@ -533,7 +533,7 @@ function Sync-StudioWorkspace($P) {
     $utf8 = New-Object Text.UTF8Encoding($false)
     [IO.File]::WriteAllText("$cfg\Studio\Deploy.json", ($deploy | ConvertTo-Json -Depth 10), $utf8)
     $apps = [ordered]@{ Version = (Get-Date -Format 'yyyy.MM.dd-HHmm'); Apps = @($P.Apps | ForEach-Object {
-        [ordered]@{ Order = [int]$_.Order; Id = $_.Id; Name = $_.Name; Folder = $_.Folder; Check = $_.Check; Type = $_.Type; Args = $_.Args; TimeoutMin = [int]$_.TimeoutMin; Soft = [bool]$_.Soft; Default = [bool]$_.Default; Group = [string]$_.Group; DestAsk = [bool]$_.DestAsk; DestPath = [string]$_.DestPath; SizeGB = [string]$_.SizeGB; SizeMB = (Get-StudioAppSizeMB $ws $_); Verify = [string]$_.Verify; ShowWindow = [bool]$_.ShowWindow }
+        [ordered]@{ Order = [int]$_.Order; Id = $_.Id; Name = $_.Name; Folder = $_.Folder; Check = $_.Check; Type = $_.Type; Args = $_.Args; TimeoutMin = [int]$_.TimeoutMin; Soft = [bool]$_.Soft; Default = [bool]$_.Default; Group = [string]$_.Group; DestAsk = [bool]$_.DestAsk; DestPath = [string]$_.DestPath; SizeGB = [string]$_.SizeGB; SizeMB = (Get-StudioAppSizeMB $ws $_); Verify = [string]$_.Verify; ShowWindow = [bool]$_.ShowWindow; NeedsNet = [bool]$_.NeedsNet }
     }) }
     [IO.File]::WriteAllText("$cfg\Apps.json", ($apps | ConvertTo-Json -Depth 6), $utf8)
     [void]$log.Add("Deploy.json e Apps.json ($(@($P.Apps).Count) app) scritti")

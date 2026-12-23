@@ -591,16 +591,17 @@
               </StackPanel>
             </StackPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-              <TextBlock Style="{StaticResource PageDesc}" Margin="0" Text="Tipi: exe = installer + argomenti; msi = msiexec /i /qn; ps1 = script PowerShell; office = Office Deployment Tool. Le app si installano dall'alto in basso (Su / Giu'). Disco, spazio, verifica, timeout e variabili per gli script: seleziona un'app e premi Dettagli... (o doppio clic sulla riga)."/>
+              <TextBlock Style="{StaticResource PageDesc}" Margin="0" Text="Tipi: exe = installer + argomenti; msi = msiexec /i /qn; ps1 = script PowerShell; office = Office Deployment Tool. Le app si installano dall'alto in basso (Su / Giu'). Disco, spazio, verifica, timeout e variabili per gli script: seleziona un'app e premi Dettagli... (o doppio clic sulla riga). Internet = l'app viene saltata se il PC non e' connesso."/>
               <TextBlock x:Name="AppInfo" Margin="0,6,0,0"/>
             </StackPanel>
             <DataGrid x:Name="AppGrid" CanUserSortColumns="False">
               <DataGrid.Columns>
                 <DataGridTemplateColumn Header="Predefinita" Width="85"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource GridCheck}" IsChecked="{Binding Default, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="170"/>
+                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="170" MinWidth="140"/>
                 <DataGridTextColumn Header="Gruppo" Binding="{Binding Group}" Width="100"/>
                 <DataGridComboBoxColumn x:Name="AppTypeCol" Header="Tipo" SelectedItemBinding="{Binding Type}" Width="70"/>
                 <DataGridTextColumn Header="Argomenti" Binding="{Binding Args}" Width="230"/>
+                <DataGridTemplateColumn Header="Internet" Width="75"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource GridCheck}" IsChecked="{Binding NeedsNet, UpdateSourceTrigger=PropertyChanged}" ToolTip="Spuntata: se il PC non e' connesso l'app viene saltata"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                 <DataGridTextColumn Header="Opzioni" Binding="{Binding Summary}" IsReadOnly="True" Width="*" MinWidth="220"/>
               </DataGrid.Columns>
             </DataGrid>
@@ -705,6 +706,13 @@
                       <CheckBox Tag="b:Rules.Desktop.RemoveDefaultUser0" Content="Rimuovi l'utente defaultuser0"/>
                     </WrapPanel>
                   </DockPanel>
+                  <DockPanel Uid="ena:Rules.Desktop.AskInternet=True" Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Attesa per internet"/>
+                    <StackPanel x:Name="RuNetWait" Orientation="Horizontal">
+                      <TextBox Tag="i:Rules.Desktop.InternetTimeout" Width="55"/>
+                      <TextBlock Text="secondi, poi continua da solo senza internet (0 = aspetta sempre)" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <TextBlock Style="{StaticResource Hint}" Text="Le app da saltare senza internet si scelgono in Applicazioni, colonna Internet."/>
                 </StackPanel>
               </GroupBox>
               <GroupBox Header="Opzioni avanzate di OSDCloud ($Global:MyOSDCloud)">

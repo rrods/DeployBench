@@ -237,7 +237,10 @@ These are the pages people change most, in the order of the new-project wizard.
    The **Options** column sums up the rest (disk, space, verify, console, timeout).
    **Selected app:** acts on the highlighted row: **Details...**, **Edit script** (script apps), **Open folder**,
    **Test in Sandbox**, move up/down, **Remove**.
-3. **Check files** makes sure every installer is really there.
+3. **Details...** opens all the settings of the selected app.
+4. **Internet**: tick the apps that download something while they install. They are skipped if the PC is offline.
+
+**Check files** makes sure every installer is really there.
 
 **Details...** (or double-click a row) opens all the settings of the app, each with a short explanation: file to run
 and folder, **Timeout (min)** (maximum time) and **Soft timeout** (when time runs out, carry on without an error),
@@ -245,6 +248,18 @@ PowerShell window, disk, space and verify. At the bottom right, **Available vari
 apply to that app, each with a **Copy** button.
 
 ![App details](images/08b-app-details.jpg)
+
+#### Apps that need internet
+
+Tick the **Internet** column (or **Needs internet** in **Details...**) for the apps to skip when the PC is offline, for
+example a script that downloads the program. The others are installed from the USB stick anyway.
+
+- The check runs right before each app: if the connection comes up halfway, the following apps are installed.
+- A skipped app **is not an error**: the final summary lists it as "skipped: no internet" and the PC counts as ready.
+- A skipped app has to be installed by hand later. Only if something else failed and you choose to retry at the next
+  sign-in does DeployBench also retry the skipped apps.
+
+How long to wait for the connection is set in [Rules and wizard](#rules-and-wizard).
 
 The apps are installed when the user signs in for the first time, only the ones ticked in the wizard.
 A script or a task sequence step can also depend on them: see [Scripts: run only in some cases](#scripts-run-only-in-some-cases-conditions) below.
@@ -307,6 +322,14 @@ On the same page you choose what the wizard asks, the local account and what hap
 **Passwords are never saved in the project.** Two exceptions: a Wi-Fi profile you choose to export contains the Wi-Fi
 password in clear text on the stick, and djoin files contain the computer-account secret (see
 [section 14](#14-mdt-style-features)).
+
+#### Internet wait
+
+![Installation and desktop](images/09c-desktop.jpg)
+
+At the first sign-in, if the PC is offline, a window asks whether to connect it. **Internet wait** (1) is how many
+seconds it waits for an answer: then the work goes on by itself without internet. The initial value is 60; with `0` the
+window waits forever. To hide it, untick **Ask to connect to the internet**.
 
 ![Unattend preview](images/09b-unattend.jpg)
 
@@ -458,7 +481,16 @@ deployment works, but USMT and captures need the stick or the deployment share.
 - **Install** works only when all checks are OK.
 
 3. Windows is installed and the PC restarts by itself.
-4. At the first sign-in a window installs the applications:
+4. At the first sign-in, if the PC is offline, DeployBench asks whether to connect it:
+
+![Internet connection](images/13b-internet.jpg)
+
+   - If nobody answers, it goes on without internet when the countdown ends.
+   - If you press **Connect** the countdown stops, so you have time to type the Wi-Fi password.
+   - If the connection comes up by itself, for example with a cable, it goes on right away.
+   - The list shows the apps that will be skipped without internet.
+
+   Then a window installs the applications:
 
 ![First sign-in](images/13-first-logon.jpg)
 

@@ -237,7 +237,10 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
    La colonna **Opzioni** riassume il resto (disco, spazio, verifica, console, timeout).
    **App selezionata:** agisce sulla riga evidenziata: **Dettagli...**, **Modifica script** (app di tipo script),
    **Apri cartella**, **Prova in Sandbox**, sposta su/giù, **Rimuovi**.
-3. **Verifica file** controlla che ogni installer ci sia davvero.
+3. **Dettagli...** apre tutte le impostazioni dell'app scelta.
+4. **Internet**: spunta le app che scaricano qualcosa mentre si installano. Se il PC non è connesso vengono saltate.
+
+**Verifica file** controlla che ogni installer ci sia davvero.
 
 **Dettagli...** (o doppio clic su una riga) apre tutte le impostazioni dell'app, con una spiegazione accanto a ognuna:
 file da eseguire e cartella, **Timeout (min)** (tempo massimo) e **Timeout morbido** (allo scadere si prosegue senza
@@ -245,6 +248,18 @@ errore), finestra di PowerShell, disco, spazio e verifica. In basso a destra il 
 elenca solo le variabili che valgono per quell'app, ognuna con il pulsante **Copia**.
 
 ![Dettagli app](images/08b-app-details.jpg)
+
+#### App che hanno bisogno di internet
+
+Spunta la colonna **Internet** (oppure **Serve internet** in **Dettagli...**) per le app da saltare quando il PC non è
+connesso, per esempio uno script che scarica il programma. Le altre si installano comunque dalla chiavetta.
+
+- Il controllo si fa subito prima di ogni app: se la connessione arriva a metà lavoro, le app successive si installano.
+- Un'app saltata **non è un errore**: il riepilogo finale la elenca con "saltata: manca internet" e il PC risulta pronto.
+- Un'app saltata va poi installata a mano. Solo se qualcos'altro non è riuscito e scegli di riprovare al prossimo
+  accesso, DeployBench riprova anche le app saltate.
+
+Quanto aspettare la connessione si decide in [Regole e wizard](#regole-e-wizard).
 
 Le app si installano al primo accesso dell'utente, solo quelle spuntate nel wizard.
 Anche uno script o un passo di una sequenza può dipendere da loro: vedi
@@ -313,6 +328,14 @@ Nella stessa pagina scegli cosa chiede il wizard, l'account locale e cosa succed
 **Le password non vengono mai salvate nel progetto.** Due eccezioni: il profilo Wi-Fi che scegli di esportare contiene
 la password del Wi-Fi in chiaro sulla chiavetta, e i file djoin contengono il segreto dell'account computer (vedi
 [sezione 14](#14-funzioni-in-stile-mdt)).
+
+#### Attesa per internet
+
+![Installazione e desktop](images/09c-desktop.jpg)
+
+Al primo accesso, se il PC non è connesso, una finestra chiede se collegarlo. **Attesa per internet** (1) dice per
+quanti secondi aspettare una risposta: poi il lavoro continua da solo senza internet. Il valore iniziale è 60;
+con `0` la finestra aspetta sempre. Per non mostrarla, togli la spunta a **Chiedi la connessione a internet**.
 
 ![Anteprima unattend](images/09b-unattend.jpg)
 
@@ -464,7 +487,16 @@ il deploy funziona, ma USMT e catture richiedono la chiavetta o la deployment sh
 - **Installa** funziona solo quando tutti i controlli sono a posto.
 
 3. Windows viene installato e il PC si riavvia da solo.
-4. Al primo accesso una finestra installa le applicazioni:
+4. Al primo accesso, se il PC non è connesso, DeployBench chiede se vuoi collegarlo:
+
+![Connessione a internet](images/13b-internet.jpg)
+
+   - Se nessuno risponde, alla fine del conto alla rovescia continua senza internet.
+   - Se premi **Connetti** il conto alla rovescia si ferma, così hai il tempo di scrivere la password del Wi-Fi.
+   - Se la connessione arriva da sola, per esempio con il cavo, prosegue subito.
+   - L'elenco mostra le app che senza internet verranno saltate.
+
+   Poi una finestra installa le applicazioni:
 
 ![Primo accesso](images/13-first-logon.jpg)
 

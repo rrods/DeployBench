@@ -207,7 +207,7 @@ function New-StudioProjectDefault {
                 MSCatalogDiskDrivers = $null; MSCatalogNetDrivers = $null; MSCatalogScsiDrivers = $null
                 HPIADrivers = $null; HPIAFirmware = $null; HPIASoftware = $null; HPTPMUpdate = $null; HPBIOSUpdate = $null; SplashScreen = $null; SetWiFi = $null
             }
-            Desktop = [ordered]@{ AskInternet = $true; ProgressWindow = $true; RemoveDefaultUser0 = $true; CleanupWhenDone = $true }
+            Desktop = [ordered]@{ AskInternet = $true; InternetTimeout = 60; ProgressWindow = $true; RemoveDefaultUser0 = $true; CleanupWhenDone = $true }
         }
 
         OSDCloudGUI = [ordered]@{

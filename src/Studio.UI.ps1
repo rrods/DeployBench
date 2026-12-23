@@ -264,7 +264,7 @@ function Export-Bindings {
 
 # ---------------------------------------------------------------- Tabelle (DataTable per le griglie modificabili)
 $TableDefs = @{
-    Apps    = @{ Grid = 'AppGrid'; Path = 'Apps'; Cols = [ordered]@{ Default = [bool]; Order = [int]; Id = [string]; Source = [string]; Name = [string]; Folder = [string]; Check = [string]; Type = [string]; Args = [string]; TimeoutMin = [int]; Soft = [bool]; Group = [string]; DestAsk = [bool]; DestPath = [string]; SizeGB = [string]; Verify = [string]; ShowWindow = [bool] } }
+    Apps    = @{ Grid = 'AppGrid'; Path = 'Apps'; Cols = [ordered]@{ Default = [bool]; Order = [int]; Id = [string]; Source = [string]; Name = [string]; Folder = [string]; Check = [string]; Type = [string]; Args = [string]; TimeoutMin = [int]; Soft = [bool]; Group = [string]; DestAsk = [bool]; DestPath = [string]; SizeGB = [string]; Verify = [string]; ShowWindow = [bool]; NeedsNet = [bool] } }
     Offline = @{ Grid = 'OsOffline'; Path = 'OS.Offline'; Cols = [ordered]@{ Name = [string]; Language = [string]; Activation = [string] } }
     Custom  = @{ Grid = 'DrvCustom'; Path = 'Drivers.Custom'; Cols = [ordered]@{ Vendor = [string]; Model = [string]; Inf = [string]; Source = [string] } }
     OperatingSystems  = @{ Grid = 'OsGrid'; Path = 'OperatingSystems'; Cols = [ordered]@{ Id = [string]; Name = [string]; File = [string]; Index = [int]; ImageName = [string]; Version = [string]; Server = [bool] } }
@@ -858,7 +858,7 @@ function Import-AppsJson([string]$File) {
     $j = Get-Content -LiteralPath $File -Raw -Encoding UTF8 | ConvertFrom-Json
     $n = 0
     foreach ($a in @($j.Apps)) {
-        Add-TableRow 'Apps' @{ Default = $(if ($null -ne $a.Default) { [bool]$a.Default } else { $true }); Order = [int]$a.Order; Id = $a.Id; Name = $a.Name; Folder = $a.Folder; Check = $a.Check; Type = $a.Type; Args = $a.Args; TimeoutMin = [int]$a.TimeoutMin; Soft = [bool]$a.Soft; Group = [string]$a.Group; DestAsk = [bool]$a.DestAsk; DestPath = [string]$a.DestPath; SizeGB = [string]$a.SizeGB; Verify = [string]$a.Verify; ShowWindow = [bool]$a.ShowWindow }
+        Add-TableRow 'Apps' @{ Default = $(if ($null -ne $a.Default) { [bool]$a.Default } else { $true }); Order = [int]$a.Order; Id = $a.Id; Name = $a.Name; Folder = $a.Folder; Check = $a.Check; Type = $a.Type; Args = $a.Args; TimeoutMin = [int]$a.TimeoutMin; Soft = [bool]$a.Soft; Group = [string]$a.Group; DestAsk = [bool]$a.DestAsk; DestPath = [string]$a.DestPath; SizeGB = [string]$a.SizeGB; Verify = [string]$a.Verify; ShowWindow = [bool]$a.ShowWindow; NeedsNet = [bool]$a.NeedsNet }
         $n++
     }
     Write-Activity "Importate $n applicazioni da $File"
@@ -1401,6 +1401,7 @@ function Show-AppDetails($rv) {
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Argomenti" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdArgs" FontFamily="Consolas"/></DockPanel>
      <DockPanel Margin="0,0,0,6"><TextBlock Text="Id" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdId" Width="160" HorizontalAlignment="Left"/></DockPanel>
      <CheckBox x:Name="AdDefault" Content="Gia' spuntata nel wizard (Predefinita)" Margin="0,2,0,2"/>
+     <CheckBox x:Name="AdNet" Content="Serve internet: saltala se il PC non e' connesso" Margin="0,4,0,2"/>
     </StackPanel></GroupBox>
     <GroupBox Header="Durata e finestra"><StackPanel Margin="6,6,6,4">
      <DockPanel Margin="0,0,0,4"><TextBlock Text="Timeout (min)" Width="140" VerticalAlignment="Center"/><TextBox x:Name="AdTimeout" Width="60" HorizontalAlignment="Left"/></DockPanel>
@@ -1429,14 +1430,14 @@ function Show-AppDetails($rv) {
 </Window>
 '@
     $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
-    $c = @{}; foreach ($n in 'AdTitle', 'AdName', 'AdGroup', 'AdType', 'AdOpenDir', 'AdFolder', 'AdCheck', 'AdArgs', 'AdId', 'AdDefault', 'AdTimeout', 'AdSoft', 'AdConsole', 'AdDestAsk', 'AdDestPath', 'AdSize', 'AdSizeTip', 'AdVerify', 'AdVars', 'AdOk') { $c[$n] = $w.FindName($n) }
+    $c = @{}; foreach ($n in 'AdTitle', 'AdName', 'AdGroup', 'AdType', 'AdOpenDir', 'AdFolder', 'AdCheck', 'AdArgs', 'AdId', 'AdDefault', 'AdNet', 'AdTimeout', 'AdSoft', 'AdConsole', 'AdDestAsk', 'AdDestPath', 'AdSize', 'AdSizeTip', 'AdVerify', 'AdVars', 'AdOk') { $c[$n] = $w.FindName($n) }
     Set-StudioDialogStyle $w $c.AdOk
     $w.Owner = $Win; $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 20; $w.MaxWidth = [System.Windows.SystemParameters]::WorkArea.Width - 20
     foreach ($t in 'exe', 'msi', 'ps1', 'office') { [void]$c.AdType.Items.Add($t) }
     $c.AdTitle.Text = (Tr 'Dettagli app: {0}') -f $(if ([string]$r['Name']) { [string]$r['Name'] } else { [string]$r['Id'] })
     $c.AdName.Text = [string]$r['Name']; $c.AdGroup.Text = [string]$r['Group']; $c.AdType.SelectedItem = [string]$r['Type']
     $c.AdFolder.Text = [string]$r['Folder']; $c.AdCheck.Text = [string]$r['Check']; $c.AdArgs.Text = [string]$r['Args']; $c.AdId.Text = [string]$r['Id']
-    $c.AdDefault.IsChecked = [bool]($r['Default'] -as [bool]); $c.AdTimeout.Text = [string]$r['TimeoutMin']; $c.AdSoft.IsChecked = [bool]($r['Soft'] -as [bool])
+    $c.AdDefault.IsChecked = [bool]($r['Default'] -as [bool]); $c.AdNet.IsChecked = [bool]($r['NeedsNet'] -as [bool]); $c.AdTimeout.Text = [string]$r['TimeoutMin']; $c.AdSoft.IsChecked = [bool]($r['Soft'] -as [bool])
     $c.AdConsole.IsChecked = [bool]($r['ShowWindow'] -as [bool]); $c.AdDestAsk.IsChecked = [bool]($r['DestAsk'] -as [bool]); $c.AdDestPath.Text = [string]$r['DestPath']
     $c.AdSize.Text = [string]$r['SizeGB']; $c.AdVerify.Text = (([string]$r['Verify']) -split '\s*;\s*' | Where-Object { $_ }) -join "`r`n"
     $ws = [string]$script:Project.Workspace
@@ -1462,7 +1463,7 @@ function Show-AppDetails($rv) {
     if (-not $w.ShowDialog() -or -not $res.Ok) { return }
     $r['Name'] = $c.AdName.Text.Trim(); $r['Group'] = $c.AdGroup.Text.Trim(); if ($c.AdType.SelectedItem) { $r['Type'] = [string]$c.AdType.SelectedItem }
     $r['Folder'] = $c.AdFolder.Text.Trim(); $r['Check'] = $c.AdCheck.Text.Trim(); $r['Args'] = $c.AdArgs.Text; $r['Id'] = $c.AdId.Text.Trim()
-    $r['Default'] = [bool]$c.AdDefault.IsChecked; $tm = 0; [void][int]::TryParse($c.AdTimeout.Text.Trim(), [ref]$tm); $r['TimeoutMin'] = $tm
+    $r['Default'] = [bool]$c.AdDefault.IsChecked; $r['NeedsNet'] = [bool]$c.AdNet.IsChecked; $tm = 0; [void][int]::TryParse($c.AdTimeout.Text.Trim(), [ref]$tm); $r['TimeoutMin'] = $tm
     $r['Soft'] = [bool]$c.AdSoft.IsChecked; $r['ShowWindow'] = [bool]$c.AdConsole.IsChecked; $r['DestAsk'] = [bool]$c.AdDestAsk.IsChecked
     $r['DestPath'] = $c.AdDestPath.Text.Trim(); $r['SizeGB'] = $c.AdSize.Text.Trim()
     $r['Verify'] = (($c.AdVerify.Text -split "`r?`n|;") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; '

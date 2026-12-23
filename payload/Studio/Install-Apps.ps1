@@ -203,60 +203,104 @@ function Test-Internet {
     try { [bool](Get-NetConnectionProfile -ErrorAction Stop | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) }
     catch { $false }
 }
-function Show-InternetPrompt {
-    $DW = 480; $DH = 220
+# Controllo piu' sicuro ma lento (fino a 5 s): dietro certi proxy e firewall Windows si crede senza internet anche se c'e'
+function Test-InternetNow {
+    if (Test-Internet) { return $true }
+    try { ([string](Invoke-WebRequest 'http://www.msftconnecttest.com/connecttest.txt' -UseBasicParsing -TimeoutSec 5).Content) -match 'Microsoft Connect Test' } catch { $false }
+}
+# Secondi di attesa della domanda (Regole > Al desktop); 0 = aspetta sempre, manca (progetti vecchi) = 60
+function Get-InternetTimeout {
+    $v = 0; if (-not $Desk -or -not [int]::TryParse([string]$Desk.InternetTimeout, [ref]$v)) { $v = 60 }
+    [math]::Max(0, [math]::Min(3600, $v))
+}
+# $SkipApps = nomi delle app scelte che senza internet verranno saltate
+function Show-InternetPrompt([string[]]$SkipApps) {
+    $SkipApps = @($SkipApps | Where-Object { $_ })
+    $DW = 500
     $D = New-Object System.Windows.Forms.Form
     $D.Text = T "Connessione a internet"
     $D.FormBorderStyle = "None"
-    $D.StartPosition = "CenterScreen"
+    $D.StartPosition = "Manual"
     $D.ShowInTaskbar = $true
     $D.TopMost = $true
     $D.BackColor = $C.Bg
-    $D.Size = New-Object System.Drawing.Size((S $DW), (S $DH))
-    Set-Round $D 18
-    $D.Add_Paint({ param($s, $e) $e.Graphics.FillRectangle((New-Object System.Drawing.SolidBrush $C.Accent), 0, 0, $s.Width, (S 3)) })
 
-    $ic = New-Label $D 26 28 48 48 $G.Wifi 26 $C.Accent -Family $IconFont
-    $tt = New-Label $D 84 28 370 30 (T "Vuoi connetterti a internet?") 14 $C.Text -Bold
-    $tx = New-Label $D 86 66 368 90 (T ("I driver sono installati. Connettendoti adesso Windows potra' scaricare aggiornamenti e attivarsi; " +
-        "le applicazioni vengono installate comunque dalla chiavetta.")) 9.5 $C.Sub
-    $b1 = New-Btn $D ($DW - 316) ($DH - 62) 150 38 (T "Connetti") -Primary
-    $b2 = New-Btn $D ($DW - 156) ($DH - 62) 130 38 (T "Continua senza")
+    $ic = New-Label $D 24 24 44 44 $G.Wifi 16 $C.Accent -Family $IconFont
+    Add-Chrome $D $ic
+    $tt = New-Label $D 82 22 394 28 (T "Vuoi connetterti a internet?") 14 $C.Text -Bold
+    [void](New-Label $D 84 50 390 20 $env:COMPUTERNAME 9 $C.Sub)
+    $tx = New-Label $D 24 88 ($DW - 48) 40 '' 9.5 $C.Sub
+    $card = $null
+    if ($SkipApps.Count) { $card = New-Card $D 24 0 ($DW - 48) @($SkipApps | ForEach-Object { @{ Kind = 'note'; Text = $_; Why = T "saltata senza internet" } }) }
+    $cd = New-Label $D 24 0 ($DW - 48) 22 '' 9.5 $C.Warn
+    $b1 = New-Btn $D ($DW - 174) 0 150 38 (T "Connetti") -Primary
+    $b2 = New-Btn $D ($DW - 334) 0 150 38 (T "Continua senza")
     $D.AcceptButton = $b1
 
-    $st = @{ Waiting = $false; Ticks = 0 }
+    $limit = Get-InternetTimeout
+    $st = @{ Waiting = $false; Card = [bool]$card; Count = ($limit -gt 0); Sw = [Diagnostics.Stopwatch]::StartNew(); Result = 'closed' }
+    # Altezza della finestra secondo il testo, l'elenco delle app e il conto alla rovescia
+    $lay = {
+        $tx.Height = Get-TextHeight $tx; $y = $tx.Bottom + (S 12)
+        if ($st.Card) { $card.Top = $y; $y = $card.Bottom + (S 12) }
+        $cd.Visible = $st.Count
+        if ($st.Count) { $cd.Top = $y; $y = $cd.Bottom + (S 8) }
+        $b1.Top = $y; $b2.Top = $y
+        $D.Size = New-Object System.Drawing.Size((S $DW), $(if ($st.Result -eq 'connected') { $tx.Bottom + (S 24) } else { $b1.Bottom + (S 20) }))
+        $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+        $D.Location = New-Object System.Drawing.Point(($wa.Left + ($wa.Width - $D.Width) / 2), ($wa.Top + ($wa.Height - $D.Height) / 2))
+        Set-Round $D 18; $D.Invalidate()
+    }
+    $tick = { $cd.Text = (T "Nessuna risposta: continuo senza internet tra {0} s") -f [int][math]::Max(0, [math]::Ceiling($limit - $st.Sw.Elapsed.TotalSeconds)) }
+    $tx.Text = if ($card) { T "I driver sono installati. Queste app hanno bisogno di internet; le altre si installano comunque dalla chiavetta." }
+               else { T ("I driver sono installati. Connettendoti adesso Windows potra' scaricare aggiornamenti e attivarsi; " +
+                         "le applicazioni vengono installate comunque dalla chiavetta.") }
+    & $tick
+
+    # Connessione arrivata da sola (cavo collegato, Wi-Fi lento) o dopo Connetti
     $poll = New-Object System.Windows.Forms.Timer
     $poll.Interval = 1500
     $poll.Add_Tick({
-        $st.Ticks++
         if (Test-Internet) {
-            $poll.Stop()
+            $poll.Stop(); $count.Stop(); $st.Count = $false; $st.Result = 'connected'
             $ic.Text = $G.Check; $ic.ForeColor = $C.Ok
             $tt.Text = T "Connesso a internet"
             $tx.Text = T "Proseguo con l'installazione delle applicazioni..."
-            $b1.Visible = $false; $b2.Visible = $false
+            $b1.Visible = $false; $b2.Visible = $false; if ($card) { $card.Visible = $false; $st.Card = $false }
+            & $lay
             $close = New-Object System.Windows.Forms.Timer
             $close.Interval = 1500
             $close.Add_Tick({ $this.Stop(); $D.DialogResult = "OK"; $D.Close() })
             $close.Start()
         }
     })
+    $count = New-Object System.Windows.Forms.Timer
+    $count.Interval = 250
+    $count.Add_Tick({
+        if (-not $st.Count) { $count.Stop(); return }
+        & $tick
+        if ($st.Sw.Elapsed.TotalSeconds -ge $limit) { $count.Stop(); $poll.Stop(); $st.Result = 'timeout'; $D.DialogResult = "Cancel"; $D.Close() }
+    })
     $b1.Add_Click({
         if (-not $st.Waiting) {
-            $st.Waiting = $true
+            # Qualcuno c'e': niente piu' conto alla rovescia, serve il tempo di scrivere la password
+            $st.Waiting = $true; $st.Count = $false; $count.Stop()
             $tt.Text = T "In attesa della connessione..."
             $tx.Text = T "Scegli la rete Wi-Fi nel pannello in basso a destra e inserisci la password. Se usi il cavo, collegalo ora: proseguo da solo appena sei connesso."
             $b1.Text = T "Impostazioni Wi-Fi"
             $b2.Text = T "Salta"
+            & $lay
             $D.TopMost = $false
             try { Start-Process "ms-availablenetworks:" } catch { try { Start-Process "ms-settings:network-wifi" } catch {} }
-            $poll.Start()
         }
         else { try { Start-Process "ms-settings:network-wifi" } catch {} }
     })
-    $b2.Add_Click({ $poll.Stop(); $D.DialogResult = "Cancel"; $D.Close() })
+    $b2.Add_Click({ $st.Result = 'skipped'; $D.DialogResult = "Cancel"; $D.Close() })
+    & $lay
+    $poll.Start(); if ($st.Count) { $count.Start() }
     [void]$D.ShowDialog()
-    $poll.Stop(); $poll.Dispose(); $D.Dispose()
+    $poll.Stop(); $poll.Dispose(); $count.Stop(); $count.Dispose(); $D.Dispose()
+    Write-Host $(switch ($st.Result) { 'timeout' { "Internet prompt: no answer in $limit s, going on without internet." } 'skipped' { 'Internet prompt: the user chose to go on without internet.' } 'connected' { 'Internet prompt: connected.' } default { 'Internet prompt: closed.' } })
 }
 
 # ===================== Domanda: lavoro rimasto incompleto =====================
@@ -408,6 +452,7 @@ $Apps   = "$Base\Apps"
 $Cache  = "$Base\Selection"
 $Failed = @()
 $script:FailWhy = @{}   # nome -> motivo, mostrato accanto
+$script:NoNet = @()   # app saltate perche' manca internet
 $script:Notes = @()   # avvisi da mostrare nel riepilogo che non richiedono un nuovo tentativo
 $script:Total = 1
 # Stato fra un accesso e l'altro: cosa e' fallito e cosa e' gia' fatto (non si rifa')
@@ -523,7 +568,7 @@ if (-not $Demo) { Write-StartTime 'Finestra visibile' }
 try {
     if ($Demo) {
         Set-Status (T "Completamento della configurazione") (T "Attendo la fine del primo avvio (driver, script, nome del PC)...") $G.Driver $C.Accent; Set-Progress 0; Wait-Ms 3000
-        $Form.Hide(); Show-InternetPrompt; Set-Corner; $Form.Show()
+        $Form.Hide(); Show-InternetPrompt @("Microsoft 365 Apps"); Set-Corner; $Form.Show()
         $names = "Brave", "Bitwarden", "FileZilla Client", "MobaXterm", "VLC"
         for ($i = 0; $i -lt $names.Count; $i++) {
             Set-Status ((T "Installazione di {0}") -f $names[$i]) ((T "Applicazione {0} di {1}   |   poi: {2}") -f ($i + 1), $names.Count, $(if ($i + 1 -lt $names.Count) { $names[$i + 1] } else { T "fine" })) $G.App $C.Accent
@@ -613,15 +658,15 @@ try {
     # ---- 2. Internet: chiedo solo se non c'e' gia' connessione ----
     if ((Test-Desk 'AskInternet') -and -not (Test-Path "$Base\InternetAsked")) {
         Set-Status (T "Connessione a internet") (T "Verifica della connessione...") $G.Wifi $C.Accent
-        if (Test-Internet) { Write-Host "Already connected to the internet." }
+        if (Test-InternetNow) { Write-Host "Already connected to the internet." }
         else {
             $Form.Hide()
-            Show-InternetPrompt
+            Show-InternetPrompt @($cat0 | Where-Object { $_.NeedsNet -and $selIds0 -contains $_.Id } | ForEach-Object { [string]$_.Name })
             Set-Corner
             $Form.Show()
         }
         # Segnato solo con la connessione attiva: a un nuovo tentativo senza rete la domanda ricompare
-        $online = Test-Internet
+        $online = Test-InternetNow
         if ($online) { Set-Content "$Base\InternetAsked" (Get-Date -Format s) }
         Write-Host ("Internet: " + $(if ($online) { "connected" } else { "not connected" }))
     }
@@ -781,6 +826,12 @@ try {
             $next = if ($k + 1 -lt $Selected.Count) { $Selected[$k + 1].Name } else { T "fine" }
             Set-Status ((T "Installazione di {0}") -f $a.Name) ((T "Applicazione {0} di {1}   |   poi: {2}") -f ($k + 1), $Selected.Count, $next) $G.App $C.Accent
             Show-Overall
+            # Colonna "Internet": senza connessione l'app si salta (non e' un errore). Si controlla adesso, non all'inizio:
+            # la connessione puo' essere arrivata nel frattempo
+            if ($a.NeedsNet -and -not (Test-InternetNow)) {
+                Write-Host "== $($a.Name) ==`r`n$($a.Name) skipped: it needs internet and this PC is not connected."
+                $script:NoNet += [string]$a.Name; Add-Overall (Get-AppWeight $a); continue
+            }
             $copied = Copy-AppFiles $a
             if ($Failed -like (((T "Copia {0}") -f $a.Name) + '*')) { if ($copied) { Remove-Item (Join-Path $Apps $a.Folder) -Recurse -Force -ErrorAction SilentlyContinue }; Add-Overall (Get-AppWeight $a); continue }
             $File = Get-Item -LiteralPath (Join-Path $Apps $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -960,6 +1011,7 @@ try {
     $restart = @((T "Riavvia ora"), 'reboot', 'primary'); $close = @((T "Chiudi"), 'close', 'normal')
     $rows = @($Failed | ForEach-Object { @{ Kind = 'fail'; Text = $_; Why = $script:FailWhy[[string]$_] } })
     $rows += @($script:RebootFor | ForEach-Object { @{ Kind = 'wait'; Text = $_; Why = T "si completa al riavvio" } })
+    $rows += @($script:NoNet | ForEach-Object { @{ Kind = 'note'; Text = $_; Why = T "saltata: manca internet" } })
     $rows += @($script:Notes | ForEach-Object { @{ Kind = 'note'; Text = $_ } })
     $showSummary = {
         if ($Failed.Count -gt 0) {
@@ -967,8 +1019,9 @@ try {
         } else {
             $msg = if ($PendingName) { T "Applicazioni installate. Riavvia per applicare il nome del computer." }
                    elseif ($script:RebootFor.Count) { T "Applicazioni installate. Riavvia per completare." }
+                   elseif ($script:NoNet.Count) { T "Installazione finita. Le app saltate vanno installate a mano quando c'e' internet. Puoi togliere la chiavetta." }
                    else { T "Tutte le applicazioni sono installate. Puoi togliere la chiavetta." }
-            Set-View $G.Check $C.Ok (T "PC pronto") $rows $msg $(if ($script:Notes.Count) { $Log }) $null @($restart, $close)
+            Set-View $G.Check $C.Ok (T "PC pronto") $rows $msg $(if ($script:Notes.Count -or $script:NoNet.Count) { $Log }) $null @($restart, $close)
         }
     }
     if (-not $Demo) { Save-DeployLogs }   # subito: se il PC viene riavviato dal menu Start i log non si perdono

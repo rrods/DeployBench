@@ -311,6 +311,11 @@
     "Driver: {0}": "Drivers: {0}",
     "Rinomina in {0} non riuscita: {1}": "Rename to {0} failed: {1}",
     "I driver sono installati. Connettendoti adesso Windows potra' scaricare aggiornamenti e attivarsi; le applicazioni vengono installate comunque dalla chiavetta.": "Drivers are installed. If you connect now, Windows can download updates and activate; the applications are installed from the USB drive either way.",
+    "I driver sono installati. Queste app hanno bisogno di internet; le altre si installano comunque dalla chiavetta.": "Drivers are installed. These apps need internet; the others are installed from the USB drive anyway.",
+    "Nessuna risposta: continuo senza internet tra {0} s": "No answer: going on without internet in {0} s",
+    "saltata senza internet": "skipped without internet",
+    "saltata: manca internet": "skipped: no internet",
+    "Installazione finita. Le app saltate vanno installate a mano quando c'e' internet. Puoi togliere la chiavetta.": "Installation finished. Install the skipped apps by hand once the PC is online. You can remove the USB drive.",
     "parola:SI": "YES",
     "parola:ANNULLA": "CANCEL"
   },
