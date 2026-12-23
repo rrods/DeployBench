@@ -681,6 +681,24 @@ function Get-StudioMountFn($P) {
 '@
 }
 
+# Niente sospensione automatica mentre un'operazione lavora: il PC che si sospende a meta' build la interrompe e lascia
+# il WinPE montato. Serve anche lo schermo acceso (ES_DISPLAY_REQUIRED): sui portatili con Modern Standby, a batteria,
+# Windows ignora la sola richiesta di sistema pochi minuti dopo lo spegnimento dello schermo. La richiesta vale solo per
+# il thread del job: finisce con lui, anche se la finestra viene chiusa. Non cambia le impostazioni di risparmio energia.
+function Get-StudioAwakeFn {
+    @'
+function Set-StudioAwake([bool]$On) {
+    try {
+        if (-not ('DeployBench.Power' -as [type])) { Add-Type -Namespace DeployBench -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);' }
+        # ES_CONTINUOUS + ES_SYSTEM_REQUIRED + ES_DISPLAY_REQUIRED, or ES_CONTINUOUS alone to go back to normal
+        $r = [DeployBench.Power]::SetThreadExecutionState([uint32]$(if ($On) { '0x80000003' } else { '0x80000000' }))
+        if ($On -and $r -eq 0) { throw 'request refused by Windows' }
+        if ($On) { Write-Host 'Automatic sleep is off until this operation ends. Do not close the lid or put the PC to sleep.' -ForegroundColor DarkGray }
+    } catch { if ($On) { Write-Warning "Automatic sleep not blocked ($($_.Exception.Message)): keep the PC awake until the end." } }
+}
+'@
+}
+
 # Avvia un job: Body e' codice PowerShell. Ritorna l'oggetto job (Process, Log, Name).
 function Start-StudioJob($P, [string]$Name, [string]$Body, [switch]$NeedsOSD, [switch]$KeepOpen) {
     $dir = if ($P -and $P.Workspace) { Get-StudioJobDir $P } else { $d = Join-Path $env:TEMP 'DeployBench'; New-Item -ItemType Directory -Force $d | Out-Null; $d }
@@ -699,7 +717,9 @@ Start-Transcript -LiteralPath '$($log.Replace("'", "''"))' -Force | Out-Null
 `$code = 0
 `$StudioJobStart = Get-Date
 $(Get-StudioMountFn $P)
+$(Get-StudioAwakeFn)
 try {
+    Set-StudioAwake `$true
     Write-Host '=== $($title.Replace("'", "''")) ===' -ForegroundColor Cyan
     $pre
     # Some OSD functions stop with "Break" (ADK missing, no template, ISO not created...): without a loop
@@ -720,6 +740,7 @@ $Body
 } finally {
     # WIM images left mounted by a failed operation: closed without saving (they would block the next runs)
     if (`$code -ne 0) { try { Clear-StudioMounts } catch {} }
+    Set-StudioAwake `$false
     Stop-Transcript | Out-Null
     Set-Content -LiteralPath '$($done.Replace("'", "''"))' -Value `$code
 }
