@@ -771,6 +771,7 @@ Quando aggiorni DeployBench, rifai la **Build completa** e riscrivi le chiavette
 | La build fallisce subito | DeployBench non è amministratore, oppure ADK/WinPE add-on mancanti (**Prerequisiti**) |
 | La build fallisce | Leggi la finestra dell'operazione, oppure `Logs\Studio` nel progetto. Il pannello Attività mostra il percorso. |
 | "... più nuova di questo Windows" (ADK) | Panoramica > **Installa prerequisiti** |
+| "L'immagine specificata non è valida" durante la build | Una build precedente si è interrotta (finestra chiusa, PC in sospensione) e ha lasciato aperto il WinPE. DeployBench lo chiude da solo all'inizio della build: rilanciala. Se dice che non riesce a chiuderlo, riavvia il PC |
 | La chiavetta si ferma all'avvio con 0xc000000f | Sistema l'ADK come sopra, poi rifai la **Build completa** |
 | WinPE non trova la rete | Personalizzazione WinPE > Driver dal cloud `*`, oppure `Win32_PnPEntityError.txt` in OSDCloudLogs |
 | Il wizard non parte | modalità di avvio diversa da "Wizard di DeployBench", oppure configurazione non aggiornata (premi **Salva**, poi ricrea l'ISO o la chiavetta) |

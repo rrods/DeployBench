@@ -641,6 +641,46 @@ function Sync-StudioWorkspace($P) {
 # ---------------------------------------------------------------- Job
 function Get-StudioJobDir($P) { $d = Join-Path $P.Workspace 'Logs\Studio'; New-Item -ItemType Directory -Force $d | Out-Null; $d }
 
+# Immagini WIM rimaste montate da un'operazione interrotta (finestra chiusa, PC in sospensione o spento): OSDCloud
+# trova il vecchio montaggio dello stesso boot.wim e lo usa al posto del nuovo ("immagine non valida", 0xc1510115).
+# Si chiudono solo quelle di DeployBench e OSDCloud (cartelle temporanee StudioPE<n> e Mount<n>), mai un'immagine
+# aperta dall'utente altrove, e mai mentre un'altra operazione di DeployBench e' ancora in corso.
+# -Start: prima di una build; se resta qualcosa che la farebbe fallire si ferma subito con un messaggio chiaro.
+function Get-StudioMountFn($P) {
+    $ws = if ($P -and $P.Workspace) { ([string]$P.Workspace).TrimEnd('\') } else { '' }
+    "function Clear-StudioMounts([switch]`$Start) {`r`n    `$ws = $(ConvertTo-PSLiteral $ws)`r`n" + @'
+    $busy = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object {
+        $_.ProcessId -ne $PID -and "$($_.CommandLine)" -match '-File "?([^"]+\\Logs\\Studio\\\d{8}-\d{6}-[^"\\]*)\.ps1' -and -not (Test-Path -LiteralPath ($Matches[1] + '.log.exit')) })
+    if ($busy.Count) {
+        if ($Start) { throw 'Another DeployBench operation is still running in its own window: wait for it to finish or close that window, then try again.' }
+        return
+    }
+    $inUse = { param($m) ($ws -and "$($m.ImagePath)" -like ([Management.Automation.WildcardPattern]::Escape($ws) + '\*')) -or "$($m.ImagePath)" -like '*\OSDCloud\*' }
+    $ours = { param($m)
+        $leaf = Split-Path "$($m.Path)" -Leaf
+        $dir = Split-Path "$($m.Path)" -Parent
+        $temp = $dir -like '*\Temp' -or $dir -eq "$env:TEMP".TrimEnd('')
+        $temp -and ($leaf -match '^StudioPE\d+$' -or ($leaf -match '^Mount\d+$' -and (-not $m.ImagePath -or (& $inUse $m))))
+    }
+    $list = { @(Get-WindowsImage -Mounted -ErrorAction Stop | Where-Object { $_ }) }
+    $old = @(& $list | Where-Object { & $ours $_ })
+    foreach ($m in $old) {
+        Write-Host "Closing an image left open by an interrupted operation: $($m.ImagePath) ($($m.Path))" -ForegroundColor Yellow
+        try { Dismount-WindowsImage -Path $m.Path -Discard -ErrorAction Stop | Out-Null } catch { Write-Host "  $($_.Exception.Message)" -ForegroundColor DarkGray }
+    }
+    if ($old.Count -and @(& $list | Where-Object { & $ours $_ }).Count) { try { Clear-WindowsCorruptMountPoint -ErrorAction Stop | Out-Null } catch {} }
+    # only empty folders: Delete without recursion refuses the others
+    foreach ($m in $old) { try { [IO.Directory]::Delete($m.Path) } catch {} }
+    if (-not $Start) { return }
+    $now = @(& $list)
+    $left = @($now | Where-Object { & $ours $_ })
+    if ($left.Count) { throw "An image left open by an interrupted operation cannot be closed ($($left[0].Path)): restart the PC and try again." }
+    $user = @($now | Where-Object { & $inUse $_ })
+    if ($user.Count) { throw "The image $($user[0].ImagePath) is open in $($user[0].Path): save or discard your changes and close it (Dismount-WindowsImage), then try again." }
+}
+'@
+}
+
 # Avvia un job: Body e' codice PowerShell. Ritorna l'oggetto job (Process, Log, Name).
 function Start-StudioJob($P, [string]$Name, [string]$Body, [switch]$NeedsOSD, [switch]$KeepOpen) {
     $dir = if ($P -and $P.Workspace) { Get-StudioJobDir $P } else { $d = Join-Path $env:TEMP 'DeployBench'; New-Item -ItemType Directory -Force $d | Out-Null; $d }
@@ -658,6 +698,7 @@ function Start-StudioJob($P, [string]$Name, [string]$Body, [switch]$NeedsOSD, [s
 Start-Transcript -LiteralPath '$($log.Replace("'", "''"))' -Force | Out-Null
 `$code = 0
 `$StudioJobStart = Get-Date
+$(Get-StudioMountFn $P)
 try {
     Write-Host '=== $($title.Replace("'", "''")) ===' -ForegroundColor Cyan
     $pre
@@ -677,17 +718,8 @@ $Body
     Write-Host ("ERROR: " + `$_.Exception.Message) -ForegroundColor Red
     Write-Host `$_.ScriptStackTrace -ForegroundColor DarkGray
 } finally {
-    # WIM images left mounted by a failed operation: unmounted without saving (they would block the next runs)
-    if (`$code -ne 0) {
-        try {
-            foreach (`$mi in @(Get-WindowsImage -Mounted -ErrorAction Stop)) {
-                if (`$mi.ImagePath -like '*\OSDCloud\*' -or `$mi.ImagePath -like '$($(if ($P -and $P.Workspace) { $P.Workspace } else { '?' }).Replace("'", "''"))\*' -or `$mi.Path -like "`$env:TEMP\Mount*") {
-                    Write-Host "Unmounting the image left mounted: `$(`$mi.ImagePath)" -ForegroundColor Yellow
-                    Dismount-WindowsImage -Path `$mi.Path -Discard -ErrorAction SilentlyContinue | Out-Null
-                }
-            }
-        } catch {}
-    }
+    # WIM images left mounted by a failed operation: closed without saving (they would block the next runs)
+    if (`$code -ne 0) { try { Clear-StudioMounts } catch {} }
     Stop-Transcript | Out-Null
     Set-Content -LiteralPath '$($done.Replace("'", "''"))' -Value `$code
 }
@@ -745,12 +777,12 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
             "    Write-Host '== 2/2 Windows ADK + add-on WinPE ==' -ForegroundColor Cyan`r`n" + (Get-StudioAdkInstallScript)
         }
         'EnableHyperV' { "    Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart | Out-Host`r`n    Write-Host 'Restart the PC to complete Hyper-V.' -ForegroundColor Yellow" }
-        'NewTemplate'  { (Get-StudioAdkGuard) + "`r`n" + (Get-StudioTemplateJob $P) }
-        'NewWorkspace' { (Get-StudioWorkspaceCommand $P) }
-        'EditWinPE'    { @((Get-StudioAdkGuard), (Get-StudioWsWimCheck $P), (Get-StudioMediaCopyLines $P), (Get-StudioPeSnapshot $P), ("    " + (Get-StudioWinPECommand $P)), (Get-StudioIsoCheck $P), (Get-StudioWinPECheck $P)) -join "`r`n" }
+        'NewTemplate'  { "    Clear-StudioMounts -Start`r`n" + (Get-StudioAdkGuard) + "`r`n" + (Get-StudioTemplateJob $P) }
+        'NewWorkspace' { "    Clear-StudioMounts -Start`r`n" + (Get-StudioWorkspaceCommand $P) }
+        'EditWinPE'    { @('    Clear-StudioMounts -Start', (Get-StudioAdkGuard), (Get-StudioWsWimCheck $P), (Get-StudioMediaCopyLines $P), (Get-StudioPeSnapshot $P), ("    " + (Get-StudioWinPECommand $P)), (Get-StudioIsoCheck $P), (Get-StudioWinPECheck $P)) -join "`r`n" }
         'Build' {
             # Template (se assente) -> Workspace (se assente) -> WinPE -> ISO
-            $b = @(Get-StudioAdkGuard)
+            $b = @('    Clear-StudioMounts -Start', (Get-StudioAdkGuard))
             if ($Opt.Template) { $b += Get-StudioTemplateJob $P }
             else {
                 # template gia' presente ma creato con un ADK piu' nuovo di Windows: si ricrea

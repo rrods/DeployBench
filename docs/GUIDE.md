@@ -768,6 +768,7 @@ When you update DeployBench, run **Full build** again and rewrite your sticks.
 | The build fails right away | DeployBench is not running as administrator, or the ADK/WinPE add-on is missing (**Prerequisites**) |
 | The build fails | Read the job window, or `Logs\Studio` in the project. The Activity panel shows the path. |
 | "... newer than this Windows" (ADK) | Overview > **Install prerequisites** |
+| "The specified image is not in a valid state" during the build | An earlier build was interrupted (window closed, PC asleep) and left WinPE open. DeployBench closes it by itself at the start of the build: run it again. If it says it cannot close it, restart the PC |
 | The stick stops at boot with 0xc000000f | Fix the ADK as above, then **Full build** again |
 | No network on the stick | WinPE customization > Cloud drivers `*`, or `Win32_PnPEntityError.txt` in OSDCloudLogs |
 | The wizard does not start | Startup mode other than "DeployBench wizard", or configuration not updated (press **Save**, then create the ISO or the USB stick again) |
