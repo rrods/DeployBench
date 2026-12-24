@@ -234,7 +234,7 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
    modello commentato) e lo apre nel Blocco note. Metti gli altri file che servono nella stessa cartella e usa `$PSScriptRoot`.
 2. L'elenco: **Predefinita** = spuntata nel wizard, **Nome**, **Gruppo**, **Tipo**, **Argomenti** (opzioni silenziose).
    Le app si installano nell'ordine della tabella, dall'alto in basso: sposta un'app con **▲ Su** / **▼ Giù**.
-   La colonna **Opzioni** riassume il resto (disco, spazio, verifica, console, timeout).
+   La colonna **Opzioni** riassume il resto (spazio, verifica, console, timeout).
    **App selezionata:** agisce sulla riga evidenziata: **Dettagli...**, **Modifica script** (app di tipo script),
    **Apri cartella**, **Prova in Sandbox**, sposta su/giù, **Rimuovi**.
 3. **Dettagli...** apre tutte le impostazioni dell'app scelta.
@@ -244,7 +244,7 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
 
 **Dettagli...** (o doppio clic su una riga) apre tutte le impostazioni dell'app, con una spiegazione accanto a ognuna:
 file da eseguire e cartella, **Timeout (min)** (tempo massimo) e **Timeout morbido** (allo scadere si prosegue senza
-errore), finestra di PowerShell, disco, spazio e verifica. In basso a destra il riquadro **Variabili disponibili**
+errore), finestra di PowerShell, spazio e verifica. In basso a destra il riquadro **Variabili disponibili**
 elenca solo le variabili che valgono per quell'app, ognuna con il pulsante **Copia**.
 
 ![Dettagli app](images/08b-app-details.jpg)
@@ -265,54 +265,41 @@ Le app si installano al primo accesso dell'utente, solo quelle spuntate nel wiza
 Anche uno script o un passo di una sequenza può dipendere da loro: vedi
 [Script: eseguire solo in certi casi](#script-eseguire-solo-in-certi-casi-condizioni) più sotto.
 
-#### Gruppi di app e disco scelto nel wizard
+#### Gruppi di app
 
 Con molte app (per esempio 70 plugin audio) scrivi lo stesso nome nella colonna **Gruppo**: nel wizard il gruppo diventa
 una riga sola, "VST (70) - 12 di 70 selezionate", e il pulsante apre una finestra con una riga per app, la ricerca,
 **Seleziona tutte** / **Nessuna**.
 
-In **Dettagli...** spunta **Chiedi nel wizard su quale disco installarla** per le app che possono andare su un disco diverso da quello di Windows. Nel wizard, accanto
-a ognuna, compare l'elenco dei dischi di quel PC (nome, lettera, spazio libero); in cima alla finestra del gruppo
-**Installa le scelte su:** le sposta tutte in un colpo. Se il PC ha un disco solo non viene chiesto nulla. Il disco che
-verrà cancellato non è proposto, e **Installa** si ferma se un'app è stata messa lì. Il disco si riconosce anche se
-in Windows ha una lettera diversa da quella vista in WinPE.
-
-La cartella è `<disco>\<Sottocartella>`: **Sottocartella** accetta `{Name}`, `{Id}` e `{Folder}` (vuota =
-il nome dell'app). L'app la riceve così:
-
-- negli **argomenti** come `{Dest}`, per esempio `/S /D={Dest}` o `/DIR="{Dest}"`;
-- negli **script** (app di tipo ps1) in `$env:DEPLOYBENCH_DEST`. Per collegamenti e librerie:
-  `New-Item -ItemType Junction -Path 'C:\Users\Public\Documents\Kontakt' -Target "$env:DEPLOYBENCH_DEST\Libreria"`.
-
-Gli installer che non accettano una cartella in modo silenzioso si installano dove vogliono loro: in quel caso usa
-uno script che, dopo l'installazione, sposta i file e crea il collegamento.
+Le app si installano sempre sul disco di Windows: nel wizard si sceglie solo quali installare. Se un programma deve
+stare su un altro disco, usa un'app di tipo script che lo installa o sposta i file dove vuoi tu.
 
 **Variabili.** Non serve sapere dove finiranno i file sul PC: in **Dettagli...** il riquadro **Variabili disponibili**
 mostra quelle che valgono per l'app, con il pulsante **Copia**.
 
-**Script PowerShell...** crea uno script già pronto con questi esempi: installer su C:, libreria sul disco scelto e
-collegamento dove il programma la cerca.
+**Script PowerShell...** crea uno script già pronto con questi esempi: installer e copia di una
+libreria nella cartella dove il programma la cerca.
 
 **Console.** Per le app di tipo script (ps1) la spunta **Mostra la finestra di PowerShell** in **Dettagli...** mostra la finestra di PowerShell
 mentre lo script gira (utile per vedere cosa fa o per script che chiedono qualcosa); senza spunta resta nascosta.
 
 **Verifica.** Un installer può finire "bene" senza aver installato niente. In **Dettagli...**, sotto **Verifica dopo l'installazione**, scrivi il file che
 deve esistere dopo l'installazione, per esempio `%CommonProgramFiles%\VST3\Omnisphere.vst3` o
-`{Dest}\Libreria\*.db` (uno per riga, con variabili d'ambiente, `{Dest}` e `*`). Se manca anche dopo un
+`%ProgramData%\Libreria\*.db` (uno per riga, con variabili d'ambiente e `*`). Se manca anche dopo un
 minuto, l'app risulta **non riuscita** nel riepilogo finale: con una sola installazione vedi quali plugin non sono andati.
 
 **Prova in Sandbox.** Seleziona un'app e premi **Prova in Sandbox**: si apre Windows Sandbox (un Windows usa e getta,
 incluso in Windows 10/11 Pro) che installa l'app come al primo accesso, con le stesse variabili, controlla la
 **Verifica** e mostra il risultato. Chiudendola si cancella tutto: è il modo più rapido per provare uno script mentre lo
-scrivi. Nella Sandbox c'è un solo disco, quindi il disco scelto è simulato con `C:\DiscoScelto`. Se la Sandbox non è
+scrivi. Se la Sandbox non è
 attiva, DeployBench propone di attivarla (serve un riavvio). La Sandbox però è un Windows ridotto, senza alcuni
 servizi: se un installer lì fallisce ma su un PC vero no, provalo in una macchina virtuale con un checkpoint
 "pulito" a cui tornare dopo ogni prova.
 
-**Spazio sui dischi.** Ogni app ha un peso: quello di **Spazio (GB)** in **Dettagli...** se lo compili (per esempio 65 per una
+**Spazio sul disco.** Ogni app ha un peso: quello di **Spazio (GB)** in **Dettagli...** se lo compili (per esempio 65 per una
 libreria grande), altrimenti quanto pesa la sua cartella in `Apps` (installer + librerie). Nella finestra del gruppo
-ogni riga mostra il peso, con **Ordina per:** si ordina per nome, peso, disco o prima le scelte, e in basso si legge
-quanto spazio resta su ogni disco con le scelte fatte (in rosso se non basta). Le stesse righe compaiono nelle verifiche
+ogni riga mostra il peso, con **Ordina per:** si ordina per nome, peso o prima le scelte, e in basso si legge
+quanto spazio resta sul disco di Windows con le scelte fatte (in rosso se non basta). La stessa riga compare nelle verifiche
 prima di **Installa**. È una stima: gli installer compressi occupano di più una volta installati, per quelli scrivi il
 valore a mano.
 
@@ -483,7 +470,7 @@ il deploy funziona, ma USMT e catture richiedono la chiavetta o la deployment sh
 - **Nome computer** (dalla tua regola) e **nome utente**.
 - **Driver**: già scelti per questo modello.
 - **Applicazioni**: quelle predefinite sono già spuntate. Con molte app l'elenco scorre e la casella **Cerca** trova un'app per nome.
-- **Disco**: il disco interno da cancellare. Chiavetta USB, schede SD e dischi virtuali non vengono mai mostrati.
+- **Disco**: il disco interno su cui installare Windows, che verrà cancellato. Con un disco solo è già scelto. Chiavetta USB, schede SD e dischi virtuali non vengono mai mostrati.
 - **Installa** funziona solo quando tutti i controlli sono a posto.
 
 3. Windows viene installato e il PC si riavvia da solo.

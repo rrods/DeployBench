@@ -334,86 +334,53 @@ try {
         if ($Wz.AskDriver -and $Options.Count -gt 1) { $DrvCard = Add-Card (T "Driver (preselezionati in base al modello)") 62; $DrvCard.Controls.Add($Combo) }
 
         $Checks = @()
-        # Selezione e disco di ogni app: le app senza gruppo hanno la loro casella qui, quelle di un gruppo si scelgono
-        # nella finestra del gruppo (molte app, una riga ciascuna, con ricerca e disco)
-        $Wzs = @{ On = New-Object 'System.Collections.Generic.HashSet[string]'; Dest = @{}; ById = @{}; GroupLbl = @{} }
+        # Selezione delle app: le app senza gruppo hanno la loro casella qui, quelle di un gruppo si scelgono
+        # nella finestra del gruppo (molte app, una riga ciascuna, con ricerca)
+        $Wzs = @{ On = New-Object 'System.Collections.Generic.HashSet[string]'; ById = @{}; GroupLbl = @{} }
         foreach ($a in $PresentApps) { if ($a.Default) { [void]$Wzs.On.Add([string]$a.Id) } }
-        $DestVols = @(); if (@($PresentApps | Where-Object { $_.DestAsk }).Count) { $DestVols = @(Get-StudioDestVolumes $Root) }
         $Loose = @($Catalog | Where-Object { -not ([string]$_.Group).Trim() })
         $gSeen = @{}; $GroupNames = @($Catalog | ForEach-Object { ([string]$_.Group).Trim() } | Where-Object { $_ -and -not $gSeen.ContainsKey($_) } | ForEach-Object { $gSeen[$_] = 1; $_ })
         function Test-WzOn([string]$Id) { if ($Wzs.ById.ContainsKey($Id)) { [bool]$Wzs.ById[$Id].Checked } else { $Wzs.On.Contains($Id) } }
         function Set-WzOn([string]$Id, [bool]$On) { if ($Wzs.ById.ContainsKey($Id)) { $Wzs.ById[$Id].Checked = $On } elseif ($On) { [void]$Wzs.On.Add($Id) } else { [void]$Wzs.On.Remove($Id) } }
         function Get-WzSelected { @($Catalog | Where-Object { $_.Present -and (Test-WzOn ([string]$_.Id)) }) }
-        # Dischi proposti: quello di Windows + gli altri interni, tranne quello che verra' cancellato
-        function Get-WzDestOpts {
-            $erase = if ($DiskCombo -and $DiskCombo.SelectedIndex -ge 0) { [int]$Disks[$DiskCombo.SelectedIndex].Number } else { -1 }
-            @([pscustomobject]@{ Key = 'system'; Vol = $null }) + @($DestVols | Where-Object { $_.DiskNumber -ne $erase } | ForEach-Object { [pscustomobject]@{ Key = $_.Key; Vol = $_ } })
-        }
         function Format-WzSize([double]$Mb) { if ($Mb -lt 1024) { "{0:0} MB" -f $Mb } else { "{0:0.#} GB" -f ($Mb / 1024) } }
-        function Get-WzDestName($v) { if (-not $v) { 'C:' } elseif ($v.Label) { "$($v.Label) ($($v.Letter):)" } else { "$($v.Letter):" } }
-        # Spazio per disco con le scelte attuali (On/Dest: valori non ancora confermati della finestra di un gruppo).
-        # Disco di Windows: la sua dimensione meno ~30 GB per Windows. Gli altri: lo spazio libero di adesso.
-        function Get-WzSpace([hashtable]$On = @{}, [hashtable]$Dest = @{}) {
-            $res = [ordered]@{}
-            $sysGB = if ($DiskCombo -and $DiskCombo.SelectedIndex -ge 0) { [double]$Disks[$DiskCombo.SelectedIndex].GB - 30 } else { $null }
-            $res['system'] = [pscustomobject]@{ Name = (T 'Windows (C:)'); NeedMB = 0.0; FreeGB = $sysGB }
+        # Spazio sul disco di Windows con le scelte attuali: la sua dimensione meno ~30 GB per Windows
+        # (On: valori non ancora confermati della finestra di un gruppo)
+        function Get-WzSpace([hashtable]$On = @{}) {
+            $mb = 0.0
             foreach ($a in @($Catalog | Where-Object { $_.Present })) {
-                $id = [string]$a.Id; $isOn = if ($On.ContainsKey($id)) { $On[$id] } else { Test-WzOn $id }
-                if (-not $isOn) { continue }
-                $k = 'system'
-                if ($a.DestAsk) { $k = if ($Dest.ContainsKey($id)) { [string]$Dest[$id] } else { [string]$Wzs.Dest[$id] }; if (-not $k) { $k = 'system' } }
-                $v = if ($k -ne 'system') { @($DestVols | Where-Object { $_.Key -eq $k })[0] } else { $null }
-                if ($k -ne 'system' -and -not $v) { $k = 'system' }
-                if (-not $res.Contains($k)) { $res[$k] = [pscustomobject]@{ Name = (Get-WzDestName $v); NeedMB = 0.0; FreeGB = [double]$v.FreeGB } }
-                $res[$k].NeedMB += [double]$a.SizeMB
+                $id = [string]$a.Id
+                if ($(if ($On.ContainsKey($id)) { $On[$id] } else { Test-WzOn $id })) { $mb += [double]$a.SizeMB }
             }
-            $res
+            [pscustomobject]@{ Name = (T 'Windows (C:)'); NeedMB = $mb; FreeGB = $(if ($DiskCombo -and $DiskCombo.SelectedIndex -ge 0) { [double]$Disks[$DiskCombo.SelectedIndex].GB - 30 } else { $null }) }
         }
-        function Get-WzSpaceText($sp) {
-            (@($sp.Values | Where-Object { $_.NeedMB -gt 0 } | ForEach-Object {
-                if ($null -eq $_.FreeGB) { "$($_.Name) " + (Format-WzSize $_.NeedMB) }
-                else { (T "{0}: {1}, ne restano {2}") -f $_.Name, (Format-WzSize $_.NeedMB), (Format-WzSize ($_.FreeGB * 1024 - $_.NeedMB)) } })) -join '   |   '
+        function Get-WzSpaceText($d) {
+            if ($d.NeedMB -le 0) { '' }
+            elseif ($null -eq $d.FreeGB) { "$($d.Name) " + (Format-WzSize $d.NeedMB) }
+            else { (T "{0}: {1}, ne restano {2}") -f $d.Name, (Format-WzSize $d.NeedMB), (Format-WzSize ($d.FreeGB * 1024 - $d.NeedMB)) }
         }
         function Update-WzGroups {
             foreach ($g in $GroupNames) {
                 $ga = @($Catalog | Where-Object { ([string]$_.Group).Trim() -eq $g -and $_.Present })
                 $sel = @($ga | Where-Object { Test-WzOn ([string]$_.Id) })
-                $txt = (T "{0} di {1} selezionate") -f $sel.Count, $ga.Count
-                # dove andranno (solo se qualcuna non va sul disco di Windows): "Dati (D:) 24, C: 1"
-                $by = [ordered]@{}
-                foreach ($a in @($sel | Where-Object { $_.DestAsk })) {
-                    $k = [string]$Wzs.Dest[[string]$a.Id]; $v = if ($k -and $k -ne 'system') { @($DestVols | Where-Object { $_.Key -eq $k })[0] } else { $null }
-                    $n = if ($v) { $(if ($v.Label) { "$($v.Label) ($($v.Letter):)" } else { "$($v.Letter):" }) } else { 'C:' }
-                    $by[$n] = 1 + [int]$by[$n]
-                }
-                if (@($by.Keys | Where-Object { $_ -ne 'C:' }).Count) { $txt += '   |   ' + ((@($by.Keys) | ForEach-Object { "$_ $($by[$_])" }) -join ', ') }
-                $Wzs.GroupLbl[$g].Text = $txt
+                $Wzs.GroupLbl[$g].Text = (T "{0} di {1} selezionate") -f $sel.Count, $ga.Count
             }
         }
-        # Finestra con l'elenco di un gruppo: una riga per app, ricerca, tutte/nessuna, disco per app e per tutto il gruppo
+        # Finestra con l'elenco di un gruppo: una riga per app, ricerca, tutte/nessuna
         function Show-WzAppPicker([string]$Caption, $Apps) {
-            $opts = @(Get-WzDestOpts); $multi = $opts.Count -gt 1
-            $hasDest = $multi -and @($Apps | Where-Object { $_.DestAsk }).Count -gt 0
             $dlg = New-Object System.Windows.Forms.Form
             $dlg.Text = $Caption; $dlg.Font = $Form.Font; $dlg.StartPosition = 'CenterParent'; $dlg.TopMost = $true; $dlg.ShowInTaskbar = $false
             $dlg.MinimizeBox = $false; $dlg.MaximizeBox = $false; $dlg.FormBorderStyle = 'Sizable'
             $dlg.Size = New-Object System.Drawing.Size([int][math]::Min(780, $wa.Width - 40), [int][math]::Min(640, $wa.Height - 60)); $dlg.MinimumSize = New-Object System.Drawing.Size(560, 360)
-            $top = New-Object System.Windows.Forms.Panel; $top.Dock = 'Top'; $top.Height = $(if ($hasDest) { 118 } else { 82 }); $dlg.Controls.Add($top)
+            $top = New-Object System.Windows.Forms.Panel; $top.Dock = 'Top'; $top.Height = 82; $dlg.Controls.Add($top)
             $top.Controls.Add((New-Ctl 'System.Windows.Forms.Label' 14 16 55 20 (T "Cerca:")))
             $find = New-Ctl 'System.Windows.Forms.TextBox' 72 13 260 25 ""; $top.Controls.Add($find)
             $all = New-Ctl 'System.Windows.Forms.Button' 345 11 110 27 (T "Seleziona tutte"); $top.Controls.Add($all)
             $none = New-Ctl 'System.Windows.Forms.Button' 461 11 90 27 (T "Nessuna"); $top.Controls.Add($none)
             $top.Controls.Add((New-Ctl 'System.Windows.Forms.Label' 14 50 160 20 (T "Ordina per:")))
             $sortBy = New-Ctl 'System.Windows.Forms.ComboBox' 176 46 220 25 ""; $sortBy.DropDownStyle = 'DropDownList'
-            foreach ($x in (T "Nome"), (T "Peso"), (T "Disco"), (T "Prima le scelte"), (T "Come nel progetto")) { [void]$sortBy.Items.Add($x) }
-            $sortBy.SelectedIndex = 4; $top.Controls.Add($sortBy)
-            $allDest = $null
-            if ($hasDest) {
-                $top.Controls.Add((New-Ctl 'System.Windows.Forms.Label' 14 86 160 20 (T "Installa le scelte su:")))
-                $allDest = New-Ctl 'System.Windows.Forms.ComboBox' 176 82 375 25 ""; $allDest.DropDownStyle = 'DropDownList'
-                [void]$allDest.Items.Add((T "(disco per disco, qui sotto)")); foreach ($o in $opts) { [void]$allDest.Items.Add((Get-StudioDestText $o.Vol)) }
-                $allDest.SelectedIndex = 0; $top.Controls.Add($allDest)
-            }
+            foreach ($x in (T "Nome"), (T "Peso"), (T "Prima le scelte"), (T "Come nel progetto")) { [void]$sortBy.Items.Add($x) }
+            $sortBy.SelectedIndex = 3; $top.Controls.Add($sortBy)
             $bot = New-Object System.Windows.Forms.Panel; $bot.Dock = 'Bottom'; $bot.Height = 70; $dlg.Controls.Add($bot)
             $cnt = New-Ctl 'System.Windows.Forms.Label' 14 8 520 20 ""; $cnt.ForeColor = $cGray; $bot.Controls.Add($cnt)
             $spc = New-Ctl 'System.Windows.Forms.Label' 14 30 520 36 ""; $bot.Controls.Add($spc)
@@ -429,59 +396,47 @@ try {
                 $cb.Enabled = [bool]$a.Present; $cb.Checked = [bool]$a.Present -and (Test-WzOn ([string]$a.Id))
                 $list.Controls.Add($cb)
                 $sz = New-Object System.Windows.Forms.Label; $sz.TextAlign = 'MiddleRight'; $sz.ForeColor = $cGray; $sz.Text = $(if ([double]$a.SizeMB -gt 0) { Format-WzSize ([double]$a.SizeMB) } else { '' }); $list.Controls.Add($sz)
-                $dc = $null
-                if ($multi -and $a.DestAsk) {
-                    $dc = New-Object System.Windows.Forms.ComboBox; $dc.DropDownStyle = 'DropDownList'
-                    foreach ($o in $opts) { [void]$dc.Items.Add((Get-StudioDestText $o.Vol)) }
-                    $cur = [string]$Wzs.Dest[[string]$a.Id]; $ix = [array]::IndexOf(@($opts.Key), $cur); $dc.SelectedIndex = [math]::Max(0, $ix)
-                    $dc.Enabled = $cb.Checked; $list.Controls.Add($dc)
-                }
-                [void]$rows.Add([pscustomobject]@{ App = $a; Cb = $cb; Dc = $dc; Sz = $sz; Ix = $rows.Count })
+                [void]$rows.Add([pscustomobject]@{ App = $a; Cb = $cb; Sz = $sz; Ix = $rows.Count })
             }
             $updCount = {
                 $on = @($rows | Where-Object { $_.Cb.Checked }); $mb = 0.0; foreach ($r in $on) { $mb += [double]$r.App.SizeMB }
                 $cnt.Text = ((T "{0} di {1} selezionate") -f $on.Count, @($rows | Where-Object { $_.Cb.Enabled }).Count) + $(if ($mb -gt 0) { "   |   " + (Format-WzSize $mb) } else { '' })
-                # spazio sui dischi con le scelte di questa finestra (non ancora confermate)
-                $hOn = @{}; $hDest = @{}
-                foreach ($r in $rows) { $hOn[[string]$r.App.Id] = [bool]$r.Cb.Checked; if ($r.Dc) { $hDest[[string]$r.App.Id] = $opts[$r.Dc.SelectedIndex].Key } }
-                $sp = Get-WzSpace $hOn $hDest
+                # spazio sul disco con le scelte di questa finestra (non ancora confermate)
+                $hOn = @{}
+                foreach ($r in $rows) { $hOn[[string]$r.App.Id] = [bool]$r.Cb.Checked }
+                $sp = Get-WzSpace $hOn
                 $spc.Text = (T "Spazio:") + ' ' + (Get-WzSpaceText $sp)
-                $spc.ForeColor = if (@($sp.Values | Where-Object { $null -ne $_.FreeGB -and $_.NeedMB -gt $_.FreeGB * 1024 }).Count) { $cErr } else { [System.Drawing.SystemColors]::ControlText }
+                $spc.ForeColor = if ($null -ne $sp.FreeGB -and $sp.NeedMB -gt $sp.FreeGB * 1024) { $cErr } else { [System.Drawing.SystemColors]::ControlText }
             }
             $layout = {
                 $q = $find.Text.Trim(); $y = 6; $w = $list.ClientSize.Width
-                $nameW = if ($multi -and $hasDest) { [math]::Max(160, $w - 500) } else { $w - 110 }
+                $nameW = $w - 110
                 $list.SuspendLayout(); $list.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
                 $ordered = switch ($sortBy.SelectedIndex) {
                     0 { @($rows | Sort-Object { [string]$_.App.Name }) }
                     1 { @($rows | Sort-Object @{ Expression = { [double]$_.App.SizeMB }; Descending = $true }, @{ Expression = { [string]$_.App.Name } }) }
-                    2 { @($rows | Sort-Object @{ Expression = { if ($_.Dc) { $_.Dc.SelectedIndex } else { -1 } } }, @{ Expression = { [string]$_.App.Name } }) }
-                    3 { @($rows | Sort-Object @{ Expression = { -not $_.Cb.Checked } }, @{ Expression = { $_.Ix } }) }
+                    2 { @($rows | Sort-Object @{ Expression = { -not $_.Cb.Checked } }, @{ Expression = { $_.Ix } }) }
                     default { @($rows) }
                 }
                 foreach ($r in $ordered) {
                     $show = (-not $q) -or ([string]$r.App.Name).IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -ge 0
-                    $r.Cb.Visible = $show; $r.Sz.Visible = $show; if ($r.Dc) { $r.Dc.Visible = $show }
+                    $r.Cb.Visible = $show; $r.Sz.Visible = $show
                     if (-not $show) { continue }
                     $r.Cb.SetBounds(12, $y, $nameW, 26); $r.Sz.SetBounds($nameW + 14, $y, 70, 26)
-                    if ($r.Dc) { $r.Dc.SetBounds($nameW + 94, $y, [math]::Max(200, $w - $nameW - 118), 26) }
                     $y += 32
                 }
                 $list.ResumeLayout()
                 $ok.Location = New-Object System.Drawing.Point(($bot.ClientSize.Width - 210), 11); $no.Location = New-Object System.Drawing.Point(($bot.ClientSize.Width - 108), 11)
             }
-            foreach ($r in $rows) { $r.Cb.Tag = $r; $r.Cb.Add_CheckedChanged({ if ($this.Tag.Dc) { $this.Tag.Dc.Enabled = $this.Checked }; if (-not $busy.On) { & $updCount } })
-                if ($r.Dc) { $r.Dc.Add_SelectedIndexChanged({ if (-not $busy.On) { & $updCount } }) } }
+            foreach ($r in $rows) { $r.Cb.Add_CheckedChanged({ if (-not $busy.On) { & $updCount } }) }
             $find.Add_TextChanged({ & $layout }); $sortBy.Add_SelectedIndexChanged({ & $layout })
             $setVis = { param([bool]$On) $busy.On = $true; foreach ($r in $rows) { if ($r.Cb.Visible -and $r.Cb.Enabled) { $r.Cb.Checked = $On } }; $busy.On = $false; & $updCount }
             $all.Add_Click({ & $setVis $true }); $none.Add_Click({ & $setVis $false })
-            if ($allDest) { $allDest.Add_SelectedIndexChanged({ if ($allDest.SelectedIndex -gt 0) { $busy.On = $true; foreach ($r in $rows) { if ($r.Dc -and $r.Cb.Visible) { $r.Dc.SelectedIndex = $allDest.SelectedIndex - 1 } }; $busy.On = $false; & $updCount } }) }
             $dlg.Add_Resize({ & $layout }); $dlg.Add_Shown({ & $layout; $find.Focus() })
             & $updCount
             if ($dlg.ShowDialog($Form) -ne 'OK') { $dlg.Dispose(); return }
             foreach ($r in $rows) {
                 if ($r.Cb.Enabled) { Set-WzOn ([string]$r.App.Id) ([bool]$r.Cb.Checked) }
-                if ($r.Dc) { $Wzs.Dest[[string]$r.App.Id] = $opts[$r.Dc.SelectedIndex].Key }
             }
             $dlg.Dispose()
             Update-WzGroups; & $Refresh
@@ -498,13 +453,8 @@ try {
             $AllBtn = New-Ctl 'System.Windows.Forms.Button' 15 24 110 26 (T "Seleziona tutte"); $AppCard.Controls.Add($AllBtn)
             $NoneBtn = New-Ctl 'System.Windows.Forms.Button' 131 24 110 26 (T "Nessuna"); $AppCard.Controls.Add($NoneBtn)
             $AppFind = $null
-            $LooseDest = @($Loose | Where-Object { $_.DestAsk -and $_.Present })
-            if ($LooseDest.Count -and $DestVols.Count) {
-                $DestBtn = New-Ctl 'System.Windows.Forms.Button' 247 24 150 26 (T "Dove installare..."); $AppCard.Controls.Add($DestBtn)
-                $DestBtn.Add_Click({ Show-WzAppPicker (T "Dove installare le applicazioni") $LooseDest })
-            }
             if ($rows -gt $MaxRows) {
-                $fx = if ($LooseDest.Count -and $DestVols.Count) { 410 } else { 262 }
+                $fx = 262
                 $fl = New-Ctl 'System.Windows.Forms.Label' $fx 28 55 20 (T "Cerca:"); $AppCard.Controls.Add($fl)
                 $AppFind = New-Ctl 'System.Windows.Forms.TextBox' ($fx + 58) 25 ($CW - $fx - 88) 25 ""; $AppCard.Controls.Add($AppFind)
             }
@@ -571,9 +521,9 @@ try {
             foreach ($s in @($State.Static)) { $lines += $s; if ($s.Level -eq 'FAIL') { $fail = $true } }
             $sel = @(if ($Checks.Count -or $GroupNames.Count) { Get-WzSelected } else { $PresentApps | Where-Object { $State.Apps -contains $_.Id } })
             if ($Catalog.Count) { $lines += New-Check 'OK' ((T "Applicazioni selezionate: {0} di {1}") -f $sel.Count, $PresentApps.Count) }
-            # Spazio sui dischi per le app (stima: peso dei file sulla chiavetta, o il valore del progetto)
+            # Spazio sul disco per le app (stima: peso dei file sulla chiavetta, o il valore del progetto)
             if (@($Catalog | Where-Object { [double]$_.SizeMB -gt 0 }).Count -and (Get-Command Get-WzSpace -ErrorAction SilentlyContinue)) {
-                foreach ($d in @((Get-WzSpace).Values | Where-Object { $_.NeedMB -gt 0 })) {
+                foreach ($d in @(Get-WzSpace | Where-Object { $_.NeedMB -gt 0 })) {
                     if ($null -eq $d.FreeGB) { $lines += New-Check 'OK' ((T "Spazio per le app su {0}: {1}") -f $d.Name, (Format-WzSize $d.NeedMB)) }
                     elseif ($d.NeedMB -gt $d.FreeGB * 1024) { $lines += New-Check 'WARN' ((T "Spazio per le app su {0}: servono {1}, ce ne sono {2}") -f $d.Name, (Format-WzSize $d.NeedMB), (Format-WzSize ($d.FreeGB * 1024))) }
                     else { $lines += New-Check 'OK' ((T "Spazio per le app su {0}: {1}, ne restano {2}") -f $d.Name, (Format-WzSize $d.NeedMB), (Format-WzSize ($d.FreeGB * 1024 - $d.NeedMB))) }
@@ -667,15 +617,6 @@ try {
             if ($EdCombo) { $State.Edition = [string]$EdCombo.SelectedItem; $State.Language = [string]$LangCombo.SelectedItem }
             if ($DiskCombo.SelectedIndex -lt 0) { [System.Windows.Forms.MessageBox]::Show((T "Scegli il disco su cui installare Windows."), (T "Disco"), "OK", "Warning") | Out-Null; $DiskCombo.Focus(); return }
             $State.Disk = $Disks[$DiskCombo.SelectedIndex]
-            # App da installare su un disco scelto: non su quello che verra' cancellato
-            $State.AppDest = [ordered]@{}
-            foreach ($a in @(Get-WzSelected | Where-Object { $_.DestAsk })) {
-                $k = [string]$Wzs.Dest[[string]$a.Id]; $v = if ($k -and $k -ne 'system') { @($DestVols | Where-Object { $_.Key -eq $k })[0] } else { $null }
-                if ($v -and $v.DiskNumber -eq [int]$State.Disk.Number) {
-                    [System.Windows.Forms.MessageBox]::Show(((T "{0} e' da installare sul disco {1}, che verra' cancellato: scegli un altro disco per l'app.") -f $a.Name, (Get-StudioDestText $v)), (T "Disco"), "OK", "Warning") | Out-Null; return
-                }
-                if ($v) { $State.AppDest[[string]$a.Id] = $v }
-            }
             if ($Wz.ConfirmDiskErase) {
                 $ok = [System.Windows.Forms.MessageBox]::Show(((T "Il disco {0} ({1}, {2} GB) verra' cancellato completamente.") -f $State.Disk.Number, $State.Disk.Name, $State.Disk.GB) + "`n" + (T "Procedere con l'installazione?"), $Title, "YesNo", "Warning", "Button2")
                 if ($ok -ne 'Yes') { return }
@@ -771,7 +712,6 @@ try {
         DiskUniqueId = $(if ($State.Disk) { [string]$State.Disk.UniqueId } else { '' }); DiskSize = $(if ($State.Disk) { [string]$State.Disk.Size } else { '' })
         Manufacturer = $Dev.Manufacturer; Model = $Dev.Friendly; HardwareId = $Dev.HardwareId; Serial = $Dev.Serial
         DriverName = $Choice.Name; DriverFolder = $Choice.Folder
-        AppDest = $(if ($State.AppDest) { $State.AppDest } else { [ordered]@{} })
         Apps = @($State.Apps); AppNames = @($PresentApps | Where-Object { @($State.Apps) -contains $_.Id } | ForEach-Object { [string]$_.Name }); AfterInstall = $State.After
         OSEdition = $State.Edition; OSLanguage = $State.Language
         TaskSequence = $Ts.Id; TaskSequenceName = $Ts.Name; Type = [string]$Ts.Type

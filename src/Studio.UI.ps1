@@ -1305,22 +1305,11 @@ $UI.AppScriptNew.Add_Click({
                 "#`r`n" +
                 "# VARIABILI`r`n" +
                 "#   `$PSScriptRoot            questa cartella (Apps\$folder): metti qui setup, librerie e altri file`r`n" +
-                "#   `$env:DEPLOYBENCH_DEST    cartella sul disco scelto nel wizard (colonna 'Disco' spuntata),`r`n" +
-                "#                            es. E:\$folder; vuota se la colonna non e' spuntata`r`n" +
                 "`$ErrorActionPreference = 'Stop'`r`n`r`n" +
                 "# 1) Installer (su C:). Esempio:`r`n" +
                 "# Start-Process `"`$PSScriptRoot\Setup\setup.exe`" -ArgumentList '/S' -Wait`r`n`r`n" +
-                "# 2) Libreria sul disco scelto + collegamento dove il programma la cerca. Esempio:`r`n" +
-                "# `$Dest = `$env:DEPLOYBENCH_DEST`r`n" +
-                "# `$Link = 'C:\ProgramData\$folder\Libreria'          # dove il programma si aspetta la libreria`r`n" +
-                "# if (`$Dest) {`r`n" +
-                "#     robocopy `"`$PSScriptRoot\Libreria`" `$Dest /E /NFL /NDL /NJH /NJS | Out-Null`r`n" +
-                "#     if (`$Dest -ne `$Link) {`r`n" +
-                "#         if (Test-Path `$Link) { Remove-Item `$Link -Recurse -Force }`r`n" +
-                "#         New-Item -ItemType Directory -Force (Split-Path `$Link) | Out-Null`r`n" +
-                "#         New-Item -ItemType Junction -Path `$Link -Target `$Dest | Out-Null`r`n" +
-                "#     }`r`n" +
-                "# }`r`n`r`n" +
+                "# 2) Libreria dove il programma la cerca. Esempio:`r`n" +
+                "# robocopy `"`$PSScriptRoot\Libreria`" 'C:\ProgramData\$folder\Libreria' /E /NFL /NDL /NJH /NJS | Out-Null`r`n`r`n" +
                 "exit 0`r`n"
             [IO.File]::WriteAllText($file, $body, (New-Object Text.UTF8Encoding($true)))
         }
@@ -1348,19 +1337,15 @@ function New-StudioVarPanel($Vars) {
     }
     $sp
 }
-function Get-StudioAppVars([string]$Type, [bool]$DestAsk) {
+function Get-StudioAppVars([string]$Type) {
     $l = @()
     if ($Type -eq 'ps1') { $l += , @('$PSScriptRoot', (Tr "Cartella dell'app sulla chiavetta (o copia locale): installer, ISO, zip e librerie messi in Apps\<Cartella>.")) }
-    if ($DestAsk -and $Type -eq 'ps1') { $l += , @('$env:DEPLOYBENCH_DEST', (Tr "Cartella scelta nel wizard: <disco>\<Sottocartella>. Esempio: robocopy `"`$PSScriptRoot\Libreria`" `$env:DEPLOYBENCH_DEST /E")) }
-    if ($DestAsk -and $Type -ne 'ps1') { $l += , @('{Dest}', (Tr "Negli Argomenti: diventa la cartella scelta nel wizard. Esempio: /S /D={Dest}")) }
-    if (-not $l.Count) { $l += , @('{Dest}', (Tr "Disponibile spuntando 'Chiedi nel wizard su quale disco': la cartella scelta, da usare negli Argomenti o nella Verifica.")) }
-    $l += , @('%ProgramFiles%', (Tr "Nella Verifica: variabili di Windows come %ProgramFiles%, %ProgramData%, %PUBLIC%; anche {Dest} e * (es. %ProgramFiles%\VideoLAN\VLC\vlc.exe)."))
+    $l += , @('%ProgramFiles%', (Tr "Nella Verifica: variabili di Windows come %ProgramFiles%, %ProgramData%, %PUBLIC%; anche * (es. %ProgramFiles%\VideoLAN\VLC\vlc.exe)."))
     $l
 }
 # Testo della colonna Opzioni (riassunto di quello che sta in Dettagli)
 function Get-AppSummaryText($r) {
     $p = @()
-    if ([bool]($r['DestAsk'] -as [bool])) { $p += (Tr 'disco chiesto') + $(if ([string]$r['DestPath']) { " ($([string]$r['DestPath']))" } else { '' }) }
     if ([string]$r['SizeGB']) { $p += "$([string]$r['SizeGB']) GB" }
     if ([string]$r['Verify']) { $p += Tr 'verifica' }
     if ([string]$r['Type'] -eq 'ps1' -and [bool]($r['ShowWindow'] -as [bool])) { $p += Tr 'console' }
@@ -1411,10 +1396,7 @@ function Show-AppDetails($rv) {
     </StackPanel></GroupBox>
    </StackPanel>
    <StackPanel Grid.Column="1" Margin="10,0,0,0">
-    <GroupBox Header="Disco e spazio" Margin="0,0,0,8"><StackPanel Margin="6,6,6,4">
-     <CheckBox x:Name="AdDestAsk" Content="Chiedi nel wizard su quale disco installarla" Margin="0,0,0,2"/>
-     <TextBlock Margin="22,0,0,6" Style="{DynamicResource DialogHint}" Text="Solo se il PC ha piu' dischi; altrimenti va sul disco di Windows."/>
-     <DockPanel Margin="0,0,0,6"><TextBlock Text="Sottocartella" Width="120" VerticalAlignment="Center"/><TextBox x:Name="AdDestPath"/></DockPanel>
+    <GroupBox Header="Spazio" Margin="0,0,0,8"><StackPanel Margin="6,6,6,4">
      <DockPanel Margin="0,0,0,2"><TextBlock Text="Spazio (GB)" Width="120" VerticalAlignment="Center"/><TextBox x:Name="AdSize" Width="70" HorizontalAlignment="Left"/></DockPanel>
      <TextBlock x:Name="AdSizeTip" Margin="120,0,0,2" Style="{DynamicResource DialogHint}"/>
     </StackPanel></GroupBox>
@@ -1430,7 +1412,7 @@ function Show-AppDetails($rv) {
 </Window>
 '@
     $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
-    $c = @{}; foreach ($n in 'AdTitle', 'AdName', 'AdGroup', 'AdType', 'AdOpenDir', 'AdFolder', 'AdCheck', 'AdArgs', 'AdId', 'AdDefault', 'AdNet', 'AdTimeout', 'AdSoft', 'AdConsole', 'AdDestAsk', 'AdDestPath', 'AdSize', 'AdSizeTip', 'AdVerify', 'AdVars', 'AdOk') { $c[$n] = $w.FindName($n) }
+    $c = @{}; foreach ($n in 'AdTitle', 'AdName', 'AdGroup', 'AdType', 'AdOpenDir', 'AdFolder', 'AdCheck', 'AdArgs', 'AdId', 'AdDefault', 'AdNet', 'AdTimeout', 'AdSoft', 'AdConsole', 'AdSize', 'AdSizeTip', 'AdVerify', 'AdVars', 'AdOk') { $c[$n] = $w.FindName($n) }
     Set-StudioDialogStyle $w $c.AdOk
     $w.Owner = $Win; $w.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height - 20; $w.MaxWidth = [System.Windows.SystemParameters]::WorkArea.Width - 20
     foreach ($t in 'exe', 'msi', 'ps1', 'office') { [void]$c.AdType.Items.Add($t) }
@@ -1438,7 +1420,7 @@ function Show-AppDetails($rv) {
     $c.AdName.Text = [string]$r['Name']; $c.AdGroup.Text = [string]$r['Group']; $c.AdType.SelectedItem = [string]$r['Type']
     $c.AdFolder.Text = [string]$r['Folder']; $c.AdCheck.Text = [string]$r['Check']; $c.AdArgs.Text = [string]$r['Args']; $c.AdId.Text = [string]$r['Id']
     $c.AdDefault.IsChecked = [bool]($r['Default'] -as [bool]); $c.AdNet.IsChecked = [bool]($r['NeedsNet'] -as [bool]); $c.AdTimeout.Text = [string]$r['TimeoutMin']; $c.AdSoft.IsChecked = [bool]($r['Soft'] -as [bool])
-    $c.AdConsole.IsChecked = [bool]($r['ShowWindow'] -as [bool]); $c.AdDestAsk.IsChecked = [bool]($r['DestAsk'] -as [bool]); $c.AdDestPath.Text = [string]$r['DestPath']
+    $c.AdConsole.IsChecked = [bool]($r['ShowWindow'] -as [bool])
     $c.AdSize.Text = [string]$r['SizeGB']; $c.AdVerify.Text = (([string]$r['Verify']) -split '\s*;\s*' | Where-Object { $_ }) -join "`r`n"
     $ws = [string]$script:Project.Workspace
     $c.AdOpenDir.Add_Click({ if ($c.AdFolder.Text.Trim()) { $d = Join-Path $ws ('Apps\' + $c.AdFolder.Text.Trim()); New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe "`"$d`"" } }.GetNewClosure())
@@ -1446,10 +1428,10 @@ function Show-AppDetails($rv) {
     $c.AdSizeTip.Text = $sizeTip
     $refresh = {
         $isPs = [string]$c.AdType.SelectedItem -eq 'ps1'
-        $c.AdConsole.IsEnabled = $isPs; $c.AdDestPath.IsEnabled = [bool]$c.AdDestAsk.IsChecked
-        $c.AdVars.Children.Clear(); [void]$c.AdVars.Children.Add((New-StudioVarPanel (Get-StudioAppVars ([string]$c.AdType.SelectedItem) ([bool]$c.AdDestAsk.IsChecked))))
+        $c.AdConsole.IsEnabled = $isPs
+        $c.AdVars.Children.Clear(); [void]$c.AdVars.Children.Add((New-StudioVarPanel (Get-StudioAppVars ([string]$c.AdType.SelectedItem))))
     }.GetNewClosure()
-    $c.AdType.Add_SelectionChanged($refresh); $c.AdDestAsk.Add_Checked($refresh); $c.AdDestAsk.Add_Unchecked($refresh)
+    $c.AdType.Add_SelectionChanged($refresh)
     Convert-StudioUiLanguage $w
     $res = @{ Ok = $false }
     $c.AdOk.Add_Click({
@@ -1464,8 +1446,8 @@ function Show-AppDetails($rv) {
     $r['Name'] = $c.AdName.Text.Trim(); $r['Group'] = $c.AdGroup.Text.Trim(); if ($c.AdType.SelectedItem) { $r['Type'] = [string]$c.AdType.SelectedItem }
     $r['Folder'] = $c.AdFolder.Text.Trim(); $r['Check'] = $c.AdCheck.Text.Trim(); $r['Args'] = $c.AdArgs.Text; $r['Id'] = $c.AdId.Text.Trim()
     $r['Default'] = [bool]$c.AdDefault.IsChecked; $r['NeedsNet'] = [bool]$c.AdNet.IsChecked; $tm = 0; [void][int]::TryParse($c.AdTimeout.Text.Trim(), [ref]$tm); $r['TimeoutMin'] = $tm
-    $r['Soft'] = [bool]$c.AdSoft.IsChecked; $r['ShowWindow'] = [bool]$c.AdConsole.IsChecked; $r['DestAsk'] = [bool]$c.AdDestAsk.IsChecked
-    $r['DestPath'] = $c.AdDestPath.Text.Trim(); $r['SizeGB'] = $c.AdSize.Text.Trim()
+    $r['Soft'] = [bool]$c.AdSoft.IsChecked; $r['ShowWindow'] = [bool]$c.AdConsole.IsChecked
+    $r['SizeGB'] = $c.AdSize.Text.Trim()
     $r['Verify'] = (($c.AdVerify.Text -split "`r?`n|;") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; '
     Update-AppSummary $r; Update-AppSelButtons; Update-AppInfo
 }
@@ -1499,7 +1481,7 @@ $UI.AppOpenDir.Add_Click({
 })
 # Prova in Windows Sandbox: un .wsb con le cartelle delle app (sola lettura), lo script e i suoi allegati, e
 # tools\Sandbox-App.ps1, che installa le app come al primo accesso, esegue lo script come nel deploy, controlla la
-# Verifica e mostra il risultato. Il disco scelto e' simulato con C:\DiscoScelto.
+# Verifica e mostra il risultato.
 function Test-StudioSandboxReady {
     $wsb = Join-Path $env:SystemRoot 'System32\WindowsSandbox.exe'
     if (-not (Test-Path $wsb)) {
@@ -1555,7 +1537,7 @@ function Start-StudioSandbox($Rows, $Script) {
         $what = if ($apps.Count) { (Tr "{0}, dopo aver installato: {1}") -f $job.Script.Name, (($apps | ForEach-Object { $_.Name }) -join ', ') } else { $job.Script.Name }
         Show-Msg ((Tr "Windows Sandbox si sta aprendo con {0}. Parte tutto da solo e alla fine compare il risultato.`r`n`r`nRegistro e risultato: {1}") -f $what, $out) | Out-Null
     } else {
-        Show-Msg ((Tr "Windows Sandbox si sta aprendo con {0}: l'installazione parte da sola e alla fine compare il risultato. Il disco scelto e' simulato con C:\DiscoScelto.`r`n`r`nRegistro e risultato: {1}") -f $apps[0].Name, $out) | Out-Null
+        Show-Msg ((Tr "Windows Sandbox si sta aprendo con {0}: l'installazione parte da sola e alla fine compare il risultato.`r`n`r`nRegistro e risultato: {1}") -f $apps[0].Name, $out) | Out-Null
     }
 }
 $UI.AppSandbox.Add_Click({

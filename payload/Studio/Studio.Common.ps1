@@ -363,13 +363,13 @@ function Invoke-StudioSteps($Deploy, $Sel, [string]$Phase, $Root) {
 
 # ---------------------------------------------------------------- Verifica dopo l'installazione (colonna "Verifica")
 # Uno o piu' percorsi separati da ';' che devono esistere dopo l'installazione: variabili d'ambiente (%ProgramFiles%,
-# $env:ProgramFiles), {Dest} = cartella sul disco scelto e caratteri jolly. Restituisce quelli che mancano.
+# $env:ProgramFiles), caratteri jolly e {Dest} (vecchi progetti, vedi Get-StudioAppDestPath). Restituisce quelli che mancano.
 function Get-StudioVerifyPaths([string]$Verify, [string]$Dest = '') {
     @(foreach ($v in ($Verify -split ';')) {
         $v = $v.Trim().Trim('"'); if (-not $v) { continue }
         $v = [regex]::Replace($v, '\$env:([A-Za-z0-9_()]+)', { param($m) [Environment]::GetEnvironmentVariable($m.Groups[1].Value) })
         $v = [Environment]::ExpandEnvironmentVariables($v)
-        if ($Dest) { $v = $v.Replace('{Dest}', $Dest.TrimEnd('\')) } elseif ($v.Contains('{Dest}')) { continue }   # nessun disco scelto
+        if ($Dest) { $v = $v.Replace('{Dest}', $Dest.TrimEnd('\')) } elseif ($v.Contains('{Dest}')) { continue }
         $v
     })
 }
@@ -377,52 +377,9 @@ function Get-StudioVerifyMissing([string]$Verify, [string]$Dest = '') {
     @(foreach ($p in (Get-StudioVerifyPaths $Verify $Dest)) { if (-not (Test-Path -Path $p -ErrorAction SilentlyContinue)) { $p } })
 }
 
-# ---------------------------------------------------------------- Disco scelto per un'app (colonna "Disco")
-# Nel wizard (WinPE): partizioni con lettera dei dischi interni (non la chiavetta), NTFS/ReFS, almeno 1 GB.
-# Il disco si ricorda per l'identificativo della partizione (GPT) o firma del disco + posizione (MBR), non per la
-# lettera: in WinPE e in Windows le lettere possono essere diverse.
-function Get-StudioDestVolumes([string]$Root) {
-    $media = Get-StudioMediaDiskNumbers $Root
-    $out = @()
-    try {
-        $disks = @{}; foreach ($d in @(Get-Disk -ErrorAction Stop)) { if (Test-StudioInstallDisk $d $media) { $disks[[int]$d.Number] = $d } }
-        foreach ($p in @(Get-Partition -ErrorAction Stop | Where-Object { $_.DriveLetter -and $disks.ContainsKey([int]$_.DiskNumber) } | Sort-Object DiskNumber, Offset)) {
-            $v = $p | Get-Volume -ErrorAction SilentlyContinue
-            if (-not $v -or [string]$v.FileSystem -notin 'NTFS', 'ReFS' -or $v.Size -lt 1GB) { continue }
-            $d = $disks[[int]$p.DiskNumber]
-            $pg = [string]$p.Guid; $sig = $(if ($d.Signature) { [string]$d.Signature } else { '' })
-            $out += [pscustomobject][ordered]@{
-                Key = $(if ($pg) { $pg } else { "$sig/$($p.Offset)" }); PartGuid = $pg; DiskSig = $sig; Offset = [string]$p.Offset
-                DiskNumber = [int]$p.DiskNumber; Letter = [string]$p.DriveLetter; Label = [string]$v.FileSystemLabel
-                SizeGB = [math]::Round($v.Size / 1GB); FreeGB = [math]::Round($v.SizeRemaining / 1GB); DiskName = [string]$d.FriendlyName }
-        }
-    } catch {}
-    $out
-}
-function Get-StudioDestText($v) {
-    if (-not $v -or $v.Key -eq 'system') { return (T "Disco di Windows (C:)") }
-    $n = if ($v.Label) { $v.Label } else { (T "Disco {0}") -f $v.DiskNumber }
-    (T "{0} ({1}:)  -  {2} GB liberi di {3}  -  {4}") -f $n, $v.Letter, $v.FreeGB, $v.SizeGB, $v.DiskName
-}
-# In Windows: radice (es. "D:\") del disco scelto nel wizard; $null se non si trova. Una partizione senza lettera ne riceve una.
-function Resolve-StudioDestRoot($d) {
-    if (-not $d -or [string]$d.Key -eq 'system' -or -not $d.Key) { return "$env:SystemDrive\" }
-    try {
-        $p = $null
-        if ($d.PartGuid) { $p = @(Get-Partition -ErrorAction Stop | Where-Object { [string]$_.Guid -eq [string]$d.PartGuid })[0] }
-        if (-not $p -and $d.DiskSig) {
-            $dk = @(Get-Disk -ErrorAction Stop | Where-Object { [string]$_.Signature -eq [string]$d.DiskSig })[0]
-            if ($dk) { $p = @(Get-Partition -DiskNumber $dk.Number -ErrorAction Stop | Where-Object { [string]$_.Offset -eq [string]$d.Offset })[0] }
-        }
-        if ($p -and -not $p.DriveLetter) {
-            $p | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction Stop
-            $p = Get-Partition -DiskNumber $p.DiskNumber -PartitionNumber $p.PartitionNumber
-        }
-        if ($p -and $p.DriveLetter) { return "$($p.DriveLetter):\" }
-    } catch {}
-    $null
-}
-# Cartella finale di un'app: <radice>\<Sottocartella>, con {Name} {Id} {Folder}. Predefinita: il nome dell'app.
+# Solo per i progetti fatti quando nel wizard si sceglieva il disco di ogni app (fino alla 0.8.9): {Dest} negli argomenti
+# e $env:DEPLOYBENCH_DEST negli script continuano a funzionare, sempre sul disco di Windows.
+# <radice>\<Sottocartella>, con {Name} {Id} {Folder}. Predefinita: il nome dell'app.
 function Get-StudioAppDestPath([string]$RootPath, $App) {
     $sub = [string]$App.DestPath; if (-not $sub.Trim()) { $sub = '{Name}' }
     $clean = { param($x) ([string]$x -replace '[\\/:*?"<>|]', '').Trim() }

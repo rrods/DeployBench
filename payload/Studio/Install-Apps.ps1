@@ -840,18 +840,10 @@ try {
             $WD   = if ($File) { $File.DirectoryName } else { "" }
             $T    = if ($a.TimeoutMin) { [int]$a.TimeoutMin } elseif ($a.Type -eq 'office') { 90 } else { 30 }
             $FailBefore = $Failed.Count
-            # Disco scelto nel wizard (colonna "Disco"): {Dest} negli argomenti, $env:DEPLOYBENCH_DEST per gli script.
-            # Senza scelta (o un disco solo) la cartella e' sul disco di Windows.
+            # Vecchi progetti con la cartella di destinazione: {Dest} e $env:DEPLOYBENCH_DEST, sul disco di Windows
             $AppArgs = [string]$a.Args; $env:DEPLOYBENCH_DEST = $null; $env:DEPLOYBENCH_FILES = $null
             if (($a.DestAsk -or $AppArgs.Contains('{Dest}')) -and (Get-Command Get-StudioAppDestPath -ErrorAction SilentlyContinue)) {
-                $dsel = $null; if ($sj -and $sj.AppDest) { $pp = $sj.AppDest.PSObject.Properties[[string]$a.Id]; if ($pp) { $dsel = $pp.Value } }
-                $root = Resolve-StudioDestRoot $dsel
-                if (-not $root) {
-                    Write-Host "  chosen disk not found ($([string]$dsel.Label) $([string]$dsel.Letter):): using $env:SystemDrive"
-                    $script:Failed += (T "{0}: disco scelto non trovato, installata su {1}") -f $a.Name, $env:SystemDrive; $FailBefore = $Failed.Count
-                    $root = "$env:SystemDrive"
-                }
-                $dir = Get-StudioAppDestPath $root $a
+                $dir = Get-StudioAppDestPath "$env:SystemDrive" $a
                 try { New-Item -ItemType Directory -Force $dir -ErrorAction Stop | Out-Null } catch { Write-Host "  folder not created: $_" }
                 $env:DEPLOYBENCH_DEST = $dir; $AppArgs = $AppArgs.Replace('{Dest}', $(if ($dir -match '^[A-Za-z]:\\$') { $dir } else { $dir.TrimEnd('\') }))
                 Write-Host "  destination: $dir"

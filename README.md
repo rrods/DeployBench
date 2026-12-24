@@ -42,7 +42,7 @@
 |---|---|
 | **Windows** | From the Microsoft catalog or your own ISO. Online, or fully offline from the stick. |
 | **Drivers** | Vendor packs (Dell, HP, Lenovo, Microsoft) or one folder per model, picked automatically. |
-| **Apps** | `.exe`, `.msi`, PowerShell and Microsoft 365. Silent switches are detected for you. Groups for long lists (e.g. 70 plugins) with search, install order, per-app disk choice with free-space check, and a check that each app really got installed. |
+| **Apps** | `.exe`, `.msi`, PowerShell and Microsoft 365. Silent switches are detected for you. Groups for long lists (e.g. 70 plugins) with search, install order, free-space check, and a check that each app really got installed. |
 | **Rules** | Computer name from serial or model, local account, language, time zone. |
 | **Task sequences** | Domain join, user data migration (USMT) and your own scripts. |
 | **Scripts** | Run at each phase, with conditions (apps chosen, model, PC name), order relative to the apps and attached files. |

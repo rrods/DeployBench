@@ -16,7 +16,7 @@ $Host.UI.RawUI.WindowTitle = (L "DeployBench - prova di {0}" "DeployBench - test
 Start-Transcript "$Out\sandbox.log" -Force | Out-Null
 
 function Install-SbApp($a) {
-    $res = [ordered]@{ App = $a.Name; ExitCode = $null; Seconds = 0; TimedOut = $false; Dest = ''; Missing = @(); Ok = $false; Error = '' }
+    $res = [ordered]@{ App = $a.Name; ExitCode = $null; Seconds = 0; TimedOut = $false; Missing = @(); Ok = $false; Error = '' }
     $sw = [Diagnostics.Stopwatch]::StartNew(); $env:DEPLOYBENCH_DEST = $null
     try {
         Write-Host "== $($a.Name) ($($a.Type)) ==" -ForegroundColor Cyan
@@ -24,13 +24,12 @@ function Install-SbApp($a) {
         if (-not $File) { $File = Get-ChildItem (Join-Path 'C:\DB\Apps' $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1 }
         if (-not $File) { throw ((L "File non trovato: Apps\{0} (nella Sandbox c'e' solo la cartella {1})" "File not found: Apps\{0} (only the folder {1} is in the Sandbox)") -f $a.Check, $a.Folder) }
         $AppArgs = [string]$a.Args
-        # Disco scelto: nella Sandbox c'e' solo C:, quindi lo simula la cartella C:\DiscoScelto
+        # Vecchi progetti con la cartella di destinazione, come in Install-Apps
         if ($a.DestAsk -or $AppArgs.Contains('{Dest}')) {
-            $dir = Get-StudioAppDestPath 'C:\DiscoScelto' $a
+            $dir = Get-StudioAppDestPath 'C:' $a
             New-Item -ItemType Directory -Force $dir | Out-Null
             $dt = if ($dir -match '^[A-Za-z]:\\$') { $dir } else { $dir.TrimEnd('\') }
-            $env:DEPLOYBENCH_DEST = $dir; $AppArgs = $AppArgs.Replace('{Dest}', $dt); $res.Dest = $dir
-            Write-Host ((L "Disco scelto (simulato): {0}" "Chosen disk (simulated): {0}") -f $dir) -ForegroundColor Yellow
+            $env:DEPLOYBENCH_DEST = $dir; $AppArgs = $AppArgs.Replace('{Dest}', $dt)
         }
         Write-Host "> $($File.FullName) $AppArgs"
         $wd = $File.DirectoryName
@@ -155,7 +154,6 @@ $msg = ''
 foreach ($res in $results) {
     $msg += $(if ($res.Ok) { (L "{0}: installata." "{0}: installed.") -f $res.App } else { (L "{0}: NON riuscita." "{0}: FAILED.") -f $res.App })
     $msg += "`r`n  " + ((L "Codice di uscita: {0}" "Exit code: {0}") -f $(if ($res.TimedOut) { L 'tempo massimo superato' 'time limit reached' } else { $res.ExitCode })) + "   " + ((L "Tempo: {0} s" "Time: {0} s") -f $res.Seconds)
-    if ($res.Dest) { $msg += "`r`n  " + ((L "Disco scelto (simulato): {0}" "Chosen disk (simulated): {0}") -f $res.Dest) }
     $ap = @($Apps | Where-Object { $_.Name -eq $res.App })[0]
     if ($ap -and [string]$ap.Verify) { $msg += "`r`n  " + $(if ($res.Missing.Count) { (L "Verifica, mancano:" "Verify, missing:") + " " + ($res.Missing -join ', ') } else { L "Verifica: ok" "Verify: ok" }) }
     elseif (-not $Sc) { $msg += "`r`n  " + (L "Verifica: vuota, nessun controllo" "Verify: empty, nothing checked") }

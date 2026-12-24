@@ -580,7 +580,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="App selezionata:" Width="95" VerticalAlignment="Center" Foreground="{StaticResource BrMuted}"/>
-                  <Button x:Name="AppDetails" Content="Dettagli..." IsEnabled="False" ToolTip="Tutte le impostazioni dell'app selezionata: file, disco, spazio, verifica, timeout e variabili da usare negli script (anche con doppio clic sulla riga)"/>
+                  <Button x:Name="AppDetails" Content="Dettagli..." IsEnabled="False" ToolTip="Tutte le impostazioni dell'app selezionata: file, spazio, verifica, timeout e variabili da usare negli script (anche con doppio clic sulla riga)"/>
                   <Button x:Name="AppScriptEdit" Content="Modifica script" IsEnabled="False" ToolTip="Apre nel Blocco note lo script dell'app selezionata (solo app di tipo ps1)"/>
                   <Button x:Name="AppOpenDir" Content="Apri cartella" IsEnabled="False" ToolTip="Apre la cartella dell'app selezionata (Apps\&lt;Cartella&gt;)"/>
                   <Button x:Name="AppSandbox" Content="Prova in Sandbox" IsEnabled="False" ToolTip="Installa l'app selezionata in Windows Sandbox (un Windows usa e getta) e controlla la colonna Verifica"/>
@@ -591,7 +591,7 @@
               </StackPanel>
             </StackPanel>
             <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-              <TextBlock Style="{StaticResource PageDesc}" Margin="0" Text="Tipi: exe = installer + argomenti; msi = msiexec /i /qn; ps1 = script PowerShell; office = Office Deployment Tool. Le app si installano dall'alto in basso (Su / Giu'). Disco, spazio, verifica, timeout e variabili per gli script: seleziona un'app e premi Dettagli... (o doppio clic sulla riga). Internet = l'app viene saltata se il PC non e' connesso."/>
+              <TextBlock Style="{StaticResource PageDesc}" Margin="0" Text="Tipi: exe = installer + argomenti; msi = msiexec /i /qn; ps1 = script PowerShell; office = Office Deployment Tool. Le app si installano dall'alto in basso (Su / Giu'). Spazio, verifica, timeout e variabili per gli script: seleziona un'app e premi Dettagli... (o doppio clic sulla riga). Internet = l'app viene saltata se il PC non e' connesso."/>
               <TextBlock x:Name="AppInfo" Margin="0,6,0,0"/>
             </StackPanel>
             <DataGrid x:Name="AppGrid" CanUserSortColumns="False">

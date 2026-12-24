@@ -234,7 +234,7 @@ These are the pages people change most, in the order of the new-project wizard.
    commented template) and opens it in Notepad. Put any other file it needs in the same folder and use `$PSScriptRoot`.
 2. The list: **Default** = ticked in the wizard, **Name**, **Group**, **Type**, **Arguments** (silent options).
    Apps install in table order, top to bottom: move an app with **▲ Up** / **▼ Down**.
-   The **Options** column sums up the rest (disk, space, verify, console, timeout).
+   The **Options** column sums up the rest (space, verify, console, timeout).
    **Selected app:** acts on the highlighted row: **Details...**, **Edit script** (script apps), **Open folder**,
    **Test in Sandbox**, move up/down, **Remove**.
 3. **Details...** opens all the settings of the selected app.
@@ -244,7 +244,7 @@ These are the pages people change most, in the order of the new-project wizard.
 
 **Details...** (or double-click a row) opens all the settings of the app, each with a short explanation: file to run
 and folder, **Timeout (min)** (maximum time) and **Soft timeout** (when time runs out, carry on without an error),
-PowerShell window, disk, space and verify. At the bottom right, **Available variables** lists only the variables that
+PowerShell window, space and verify. At the bottom right, **Available variables** lists only the variables that
 apply to that app, each with a **Copy** button.
 
 ![App details](images/08b-app-details.jpg)
@@ -264,50 +264,37 @@ How long to wait for the connection is set in [Rules and wizard](#rules-and-wiza
 The apps are installed when the user signs in for the first time, only the ones ticked in the wizard.
 A script or a task sequence step can also depend on them: see [Scripts: run only in some cases](#scripts-run-only-in-some-cases-conditions) below.
 
-#### App groups and disk chosen in the wizard
+#### App groups
 
 With many apps (say 70 audio plugins) type the same name in the **Group** column: in the wizard the group becomes one
 row, "VST (70) - 12 of 70 selected", and its button opens a window with one row per app, search, **Select all** / **None**.
 
-In **Details...** tick **Ask in the wizard which disk to install it on** for apps that may go to a disk other than the Windows one. In the wizard each of them gets a list of the
-disks of that PC (name, letter, free space); **Install the chosen ones on:** at the top of the group window moves them
-all at once. With a single disk nothing is asked. The disk that will be erased is not offered, and **Install** stops if
-an app was put there. The disk is found again even if Windows gives it another letter than WinPE.
-
-The folder is `<disk>\<Subfolder>`: **Subfolder** accepts `{Name}`, `{Id}` and `{Folder}` (empty = the app name).
-The app gets it:
-
-- in the **arguments** as `{Dest}`, e.g. `/S /D={Dest}` or `/DIR="{Dest}"`;
-- in **scripts** (ps1 apps) as `$env:DEPLOYBENCH_DEST`. For links and libraries:
-  `New-Item -ItemType Junction -Path 'C:\Users\Public\Documents\Kontakt' -Target "$env:DEPLOYBENCH_DEST\Library"`.
-
-Installers that cannot take a folder silently install where they want: then use a script that moves the files and
-creates the link after installing.
+Apps always install on the Windows disk: in the wizard you only choose which ones to install. If a program has to live
+on another disk, use a script app that installs it or moves its files where you want.
 
 **Variables.** You do not need to know where files end up on the PC: in **Details...** the **Available variables** box
 shows the ones that apply to the app, with a **Copy** button.
 
-**PowerShell script...** creates a ready script with these examples: installer on C:, library on the chosen disk and a
-link where the program looks for it.
+**PowerShell script...** creates a ready script with these examples: an installer and the copy of a library to
+the folder where the program looks for it.
 
 **Console.** For script apps (ps1), ticking **Show the PowerShell window** in **Details...** shows it while the script runs (useful to
 see what it does, or for scripts that ask something); unticked it stays hidden.
 
 **Verify.** An installer can end "fine" without installing anything. In **Details...**, under **Verify after installing**, type the file that must
-exist after installing, e.g. `%CommonProgramFiles%\VST3\Omnisphere.vst3` or `{Dest}\Library\*.db` (one per line, with environment variables, `{Dest}` and `*`). If it is still missing after a minute the app counts as
+exist after installing, e.g. `%CommonProgramFiles%\VST3\Omnisphere.vst3` or `%ProgramData%\Library\*.db` (one per line, with environment variables and `*`). If it is still missing after a minute the app counts as
 **failed** in the final summary: one real install tells you which plugins did not work.
 
 **Test in Sandbox.** Select an app and press **Test in Sandbox**: Windows Sandbox opens (a disposable Windows, included
 in Windows 10/11 Pro), installs the app as at first sign-in with the same variables, checks **Verify** and shows the
-result. Closing it wipes everything: the quickest way to test a script while writing it. The Sandbox has one disk, so
-the chosen disk is simulated with `C:\DiscoScelto` (= chosen disk). If the Sandbox is not enabled, DeployBench offers
+result. Closing it wipes everything: the quickest way to test a script while writing it. If the Sandbox is not enabled, DeployBench offers
 to enable it (a restart is needed). The Sandbox is a trimmed-down Windows without some services: if an installer
 fails there but not on a real PC, test it in a virtual machine with a "clean" checkpoint to go back to after each test.
 
 **Disk space.** Each app has a size: **Space (GB)** in **Details...** if you fill it in (say 65 for a big library), otherwise
 the size of its folder in `Apps` (installer + libraries). In the group window each row shows its size, you can
-**Sort by:** name, size, disk or selected first, and the bottom line shows the space left on each disk with the current
-choices (red when it does not fit). The same lines appear in the checks before **Install**. It is an estimate:
+**Sort by:** name, size or selected first, and the bottom line shows the space left on the Windows disk with the current
+choices (red when it does not fit). The same line appears in the checks before **Install**. It is an estimate:
 compressed installers take more once installed, so type the value for those.
 
 ### Rules and wizard
@@ -477,7 +464,7 @@ deployment works, but USMT and captures need the stick or the deployment share.
 - **Computer name** (from your rule) and **user name**.
 - **Drivers**: already chosen for this model.
 - **Applications**: the default ones are ticked. With many apps the list scrolls and a **Search** box finds an app by name.
-- **Disk**: the internal disk to wipe. The USB stick, SD cards and virtual disks are never shown.
+- **Disk**: the internal disk to install Windows on, which is wiped. With a single disk it is already selected. The USB stick, SD cards and virtual disks are never shown.
 - **Install** works only when all checks are OK.
 
 3. Windows is installed and the PC restarts by itself.
