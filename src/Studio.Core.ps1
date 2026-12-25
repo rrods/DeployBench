@@ -1,7 +1,7 @@
 # DeployBench - Core: modello del progetto, percorsi, prerequisiti.
 # Un "progetto" e' un workspace OSDCloud con dentro studio.json (come una deployment share MDT).
 
-$script:StudioVersion = '0.8.10'
+$script:StudioVersion = '0.8.11'
 # Versione del modulo OSD con cui questa versione di DeployBench e' stata provata: installata da 'Installa' in Prerequisiti
 $script:StudioOsdTested = '26.11.26.1'
 $script:StudioRoot    = Split-Path -Parent $PSScriptRoot
@@ -257,7 +257,7 @@ function New-StudioProjectDefault {
 
         # ---- Come MDT: sistemi operativi importati, sequenze di attivita', profili di selezione
         # Sistemi operativi importati (WIM/ESD nel workspace, anche Windows Server). File relativo al workspace.
-        OperatingSystems = @()               # @{ Id; Name; File; Index; ImageName; Version; Server }
+        OperatingSystems = @()               # @{ Id; Name; File; Index; ImageName; Version; Server; Active }
         # Sequenze di attivita': il wizard le propone se ce n'e' piu' di una abilitata.
         # Type: Client (installazione) | Capture (acquisizione immagine di riferimento)
         # OS: 'project' = sistema della pagina Sistema operativo, altrimenti Id di OperatingSystems
@@ -565,9 +565,11 @@ function Test-StudioProject($Project) {
     $ids = @($Project.TaskSequences | ForEach-Object { $_.Id })
     if (@($ids | Group-Object | Where-Object Count -gt 1).Count) { Add-R 'Errore' 'Sequenze di attivita' "Id delle sequenze duplicati." }
     $osIds = @($Project.OperatingSystems | ForEach-Object { $_.Id })
+    $inactiveOsIds = @($Project.OperatingSystems | Where-Object { $_.Active -eq $false } | ForEach-Object { $_.Id })
     $profNames = @($Project.SelectionProfiles | ForEach-Object { $_.Name })
     foreach ($t in $tsOn) {
         if ($t.Type -ne 'Capture' -and $t.OS -and $t.OS -ne 'project' -and $osIds -notcontains $t.OS) { Add-R 'Errore' 'Sequenze di attivita' "$($t.Name): sistema operativo '$($t.OS)' non importato." }
+        if ($t.Type -ne 'Capture' -and $t.OS -and $t.OS -ne 'project' -and $inactiveOsIds -contains $t.OS) { Add-R 'Errore' 'Sequenze di attivita' "$($t.Name): il sistema operativo '$($t.OS)' non e' attivo (spunta Attiva in PE): attivalo o scegline un altro." }
         foreach ($pp in @($t.AppsProfile, $t.DriversProfile)) { if ($pp -and $profNames -notcontains $pp) { Add-R 'Errore' 'Sequenze di attivita' "$($t.Name): profilo di selezione '$pp' inesistente." } }
         # Profilo driver che non lascia passare nessuna cartella: nel wizard resterebbe solo "nessun driver"
         $dp = @($Project.SelectionProfiles | Where-Object { $_ -and $_.Name -eq $t.DriversProfile })[0]

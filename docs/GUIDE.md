@@ -171,6 +171,7 @@ with the actions of the page (see [section 14](#14-mdt-style-features)).
 | Workspace | the project folder: from the template or from an ISO |
 | WinPE customization | drivers in WinPE, PowerShell modules, wallpaper, Wi-Fi, **what runs at startup** |
 | Create the ISO and test | build, ISO, test VM in Hyper-V |
+| Utility | useful files and scripts copied to the media in the `OSDCloud\Tools` folder; not run during the deployment, they stay on the stick |
 | Advanced tools | in-place upgrade, Windows media, OSDCloudRE, Office, MDT, Azure, CloudSecret, Live |
 
 Every long job opens a **separate console** with the OSDCloud output (some commands ask for confirmation, for example
@@ -209,7 +210,8 @@ These are the pages people change most, in the order of the new-project wizard.
 
 ![Operating systems](images/06-os.jpg)
 
-1. **Import from ISO...** copies Windows from an ISO file into the project. Use it for Windows Server or your own media.
+1. **Import from ISO...** copies Windows from an ISO file into the project (also **Import WIM/ESD...**, and **Read editions from files** for files already copied). Use it for Windows Server or your own media.
+   Each row is an image (file + index): the **Activate** column decides whether that edition is offered in WinPE. Clear the tick to keep it out: the file stays in the workspace and reappears here on rescan.
 2. **Windows from catalog**: by default Windows is downloaded from Microsoft while the PC installs. Choose version,
    edition, language and activation. In *Offline Windows* you can put it on the stick to install without Internet.
 
@@ -453,6 +455,15 @@ DeployBench finds the stick by its content (`OSDCloud\Config\Studio\Deploy.json`
 writable: user data (USMT) and captures are saved on it (logs only if you ask, see below). After every change to the project, create
 the ISO again and rewrite the stick. If you boot the ISO directly (VM, iLO/iDRAC) the media is read-only: the
 deployment works, but USMT and captures need the stick or the deployment share.
+
+### Utility: tools on the media
+
+In the **Media** group, the **Utility** page collects useful files and scripts that are copied to the boot media in the `OSDCloud\Tools` folder (USB stick, ISO or disk). They are not run during the deployment: they stay on the stick for when you need them (checks, maintenance, various tools).
+
+![Utility](images/11b-utility.jpg)
+
+- **New script...** creates an empty `.ps1` file in the `Tools` folder and opens it; **Add files...** copies the chosen files into the workspace (`Tools` folder); **Remove** deletes them; **Open folder** opens the workspace `Tools` folder, where you can also drop files by hand.
+- The copy to the media happens when you create the ISO/stick, if the **Copy content to the media** option is on (**Create the ISO and test** page).
 
 ## 10. Install a PC
 
@@ -699,7 +710,7 @@ Previous/next page, Refresh (F5), Save, Validate, Build, Help. **Save** (Ctrl+S)
 
 | MDT | DeployBench |
 |---|---|
-| Import Operating System | *Operating Systems* > **Import from ISO...** / **Import WIM/ESD...** (**Windows Server** too), then **Read editions from files**: one row per index (file + edition). **Remove** takes the row off the list and asks whether to move the file to the Recycle Bin too; if another edition in the list uses it, the file stays. If it is the Windows chosen for the installation, it warns you first |
+| Import Operating System | *Operating Systems* > **Import from ISO...** / **Import WIM/ESD...** (**Windows Server** too), then **Read editions from files**: one row per index (file + edition). The **Activate** column decides whether the edition is offered in WinPE: clear the tick to keep it out, the file stays in the workspace and reappears on rescan |
 | Task Sequences | *Task Sequences*: type Client/Server/Capture, operating system (imported or `project`), app/driver profiles, user data, domain; custom steps in the PreInstall, PostInstall, FirstBoot and Desktop phases with a PowerShell condition (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) and "continue on error". With more than one active sequence the wizard asks which to run |
 | Selection Profiles | *Selection Profiles*: app Ids and driver folders, ticked or by name rule (wildcards, `;`), see [section 11](#different-drivers-for-windows-10-and-windows-11) |
 | Domain join (ZTIDomainJoin) | *Domain and user data*: credentials asked on the PC (UnattendedJoin) or offline with `djoin /provision` (one file per PC name in `Config\DomainJoin`) |

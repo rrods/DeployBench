@@ -171,6 +171,7 @@ azioni**, il riquadro **Azioni** con le azioni della pagina (vedi [sezione 14](#
 | Workspace | cartella del progetto: da template o da ISO |
 | Personalizzazione WinPE | driver in WinPE, moduli PowerShell, sfondo, Wi-Fi, **cosa parte all'avvio** |
 | Crea l'ISO e prova | build, ISO, VM di prova in Hyper-V |
+| Utility | file e script utili copiati sul supporto nella cartella `OSDCloud\Tools`; non vengono eseguiti durante il deploy, restano a disposizione sulla chiavetta |
 | Strumenti avanzati | aggiornamento sul posto, supporto Windows, OSDCloudRE, Office, MDT, Azure, CloudSecret, Live |
 
 Ogni operazione lunga apre una **console separata** con l'output di OSDCloud (alcuni comandi chiedono conferme,
@@ -209,7 +210,8 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
 
 ![Sistemi operativi](images/06-os.jpg)
 
-1. **Importa da ISO...** copia Windows da un file ISO nel progetto. Usalo per Windows Server o per i tuoi supporti.
+1. **Importa da ISO...** copia Windows da un file ISO nel progetto (anche **Importa WIM/ESD...** e, per i file già copiati, **Leggi edizioni dai file**). Usalo per Windows Server o per i tuoi supporti.
+   Ogni riga è un'immagine (file + indice): la colonna **Attiva in PE** decide se quell'edizione viene proposta nel WinPE. Togli la spunta per tenerla fuori: il file resta nel workspace e ricompare qui alla rilettura.
 2. **Windows dal catalogo**: di base Windows viene scaricato da Microsoft mentre il PC si installa. Scegli versione,
    edizione, lingua e attivazione. In *Windows offline* puoi metterlo sulla chiavetta per installare senza Internet.
 
@@ -460,6 +462,15 @@ resta scrivibile: dati utente (USMT) e catture vengono salvati lì (i log solo s
 crea di nuovo l'ISO e riscrivi la chiavetta. Avviando direttamente l'ISO (VM, iLO/iDRAC) il supporto è in sola lettura:
 il deploy funziona, ma USMT e catture richiedono la chiavetta o la deployment share.
 
+### Utility: strumenti sul supporto
+
+Nel gruppo **Supporti**, la pagina **Utility** raccoglie file e script utili che vengono copiati sul supporto di avvio nella cartella `OSDCloud\Tools` (chiavetta, ISO o disco). Non vengono eseguiti durante il deploy: restano a disposizione sulla chiavetta per quando servono (controlli, manutenzione, strumenti vari).
+
+![Utility](images/11b-utility.jpg)
+
+- **Nuovo script...** crea un file `.ps1` vuoto nella cartella `Tools` e lo apre; **Aggiungi file...** copia i file scelti nel workspace (cartella `Tools`); **Rimuovi** li toglie; **Apri cartella** apre la cartella `Tools` del workspace, dove puoi anche trascinare i file a mano.
+- La copia sul supporto avviene quando crei l'ISO/chiavetta, se e' attiva l'opzione **Copia i contenuti sul supporto** (pagina **Crea l'ISO e prova**).
+
 ## 10. Installare un PC
 
 1. Avvia il PC dalla chiavetta. Usa il menu di avvio una tantum (di solito **F12**, **F9** o **F10**).
@@ -703,7 +714,7 @@ Pagina precedente/successiva, Aggiorna (F5), Salva, Verifica, Build, Guida. **Sa
 
 | MDT | DeployBench |
 |---|---|
-| Import Operating System | *Sistemi operativi* > **Importa da ISO...** / **Importa WIM/ESD...** (anche **Windows Server**), poi **Leggi edizioni dai file**: una riga per indice (file + edizione). **Rimuovi** toglie la riga e chiede se spostare nel Cestino anche il file; se lo usa un'altra edizione in elenco, il file resta. Se è il Windows scelto per l'installazione, avvisa prima |
+| Import Operating System | *Sistemi operativi* > **Importa da ISO...** / **Importa WIM/ESD...** (anche **Windows Server**), poi **Leggi edizioni dai file**: una riga per indice (file + edizione). La colonna **Attiva in PE** decide se l'edizione viene proposta nel WinPE: togli la spunta per tenerla fuori, il file resta nel workspace e ricompare alla rilettura |
 | Task Sequences | *Sequenze di attività*: tipo Client/Server/Cattura, sistema operativo (importato o `project`), profili app/driver, dati utente, dominio; passi personalizzati nelle fasi PreInstall, PostInstall, FirstBoot, Desktop con condizione PowerShell (`$Model`, `$Manufacturer`, `$Serial`, `$ComputerName`) e "continua se errore". Con più sequenze attive il wizard chiede quale eseguire |
 | Selection Profiles | *Profili di selezione*: Id app e cartelle driver, spuntate o con una regola sul nome (jolly, `;`), vedi [sezione 11](#driver-diversi-per-windows-10-e-windows-11) |
 | Domain join (ZTIDomainJoin) | *Dominio e dati utente*: credenziali chieste sul PC (UnattendedJoin) oppure offline con `djoin /provision` (un file per nome PC in `Config\DomainJoin`) |

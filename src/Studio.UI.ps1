@@ -267,7 +267,7 @@ $TableDefs = @{
     Apps    = @{ Grid = 'AppGrid'; Path = 'Apps'; Cols = [ordered]@{ Default = [bool]; Order = [int]; Id = [string]; Source = [string]; Name = [string]; Folder = [string]; Check = [string]; Type = [string]; Args = [string]; TimeoutMin = [int]; Soft = [bool]; Group = [string]; DestAsk = [bool]; DestPath = [string]; SizeGB = [string]; Verify = [string]; ShowWindow = [bool]; NeedsNet = [bool] } }
     Offline = @{ Grid = 'OsOffline'; Path = 'OS.Offline'; Cols = [ordered]@{ Name = [string]; Language = [string]; Activation = [string] } }
     Custom  = @{ Grid = 'DrvCustom'; Path = 'Drivers.Custom'; Cols = [ordered]@{ Vendor = [string]; Model = [string]; Inf = [string]; Source = [string] } }
-    OperatingSystems  = @{ Grid = 'OsGrid'; Path = 'OperatingSystems'; Cols = [ordered]@{ Id = [string]; Name = [string]; File = [string]; Index = [int]; ImageName = [string]; Version = [string]; Server = [bool] } }
+    OperatingSystems  = @{ Grid = 'OsGrid'; Path = 'OperatingSystems'; Cols = [ordered]@{ Id = [string]; Name = [string]; File = [string]; Index = [int]; ImageName = [string]; Version = [string]; Server = [bool]; Active = [bool] } }
     TaskSequences     = @{ Grid = 'TsGrid'; Path = 'TaskSequences'; Cols = [ordered]@{ Enabled = [bool]; Id = [string]; Name = [string]; Type = [string]; OS = [string]; AppsProfile = [string]; DriversProfile = [string]; UserState = [bool]; DomainJoin = [bool]; Description = [string] } }
     TaskSteps         = @{ Grid = 'TsStepGrid'; Path = 'TaskSteps'; Cols = [ordered]@{ Ts = [string]; Enabled = [bool]; Name = [string]; Phase = [string]; Type = [string]; Value = [string]; Condition = [string]; ContinueOnError = [bool] } }
     SelectionProfiles = @{ Grid = 'ProfGrid'; Path = 'SelectionProfiles'; Cols = [ordered]@{ Name = [string]; Apps = [string]; Drivers = [string] } }
@@ -282,7 +282,7 @@ function Import-Tables {
             $r = $t.NewRow()
             foreach ($c in $def.Cols.Keys) {
                 $v = $row[$c]
-                if ($null -eq $v) { $v = if ($def.Cols[$c] -eq [bool]) { $false } elseif ($def.Cols[$c] -eq [int]) { 0 } else { '' } }
+                if ($null -eq $v) { $v = if ($c -eq 'Active') { $true } elseif ($def.Cols[$c] -eq [bool]) { $false } elseif ($def.Cols[$c] -eq [int]) { 0 } else { '' } }
                 $r[$c] = $v
             }
             $t.Rows.Add($r)
@@ -330,7 +330,7 @@ function Add-TableRow([string]$Table, $Values) {
     $t = $script:Tables[$Table]; $r = $t.NewRow()
     foreach ($c in $TableDefs[$Table].Cols.Keys) {
         $v = $Values[$c]
-        if ($null -eq $v) { $v = if ($TableDefs[$Table].Cols[$c] -eq [bool]) { $false } elseif ($TableDefs[$Table].Cols[$c] -eq [int]) { 0 } else { '' } }
+        if ($null -eq $v) { $v = if ($c -eq 'Active') { $true } elseif ($TableDefs[$Table].Cols[$c] -eq [bool]) { $false } elseif ($TableDefs[$Table].Cols[$c] -eq [int]) { 0 } else { '' } }
         $r[$c] = $v
     }
     $t.Rows.Add($r)
@@ -446,7 +446,7 @@ function Update-Recent {
 # ---------------------------------------------------------------- Pagine
 $PageTitles = @{ PgOverview = 'Panoramica'; PgTemplate = 'Template WinPE'; PgWorkspace = 'Workspace'; PgWinPE = 'Personalizzazione WinPE'
     PgOS = 'Sistemi operativi'; PgDrivers = 'Driver'; PgApps = 'Applicazioni'; PgRules = 'Regole e wizard'; PgGUI = 'OSDCloud GUI'; PgAutopilot = 'Autopilot e OOBE'
-    PgScripts = 'Script'; PgMedia = "Crea l'ISO e prova"; PgTools = 'Strumenti avanzati'; PgTS = "Sequenze di attivita'"; PgProfiles = 'Profili di selezione'
+    PgScripts = 'Script'; PgMedia = "Crea l'ISO e prova"; PgTools = 'Strumenti avanzati'; PgUtility = 'Utility'; PgTS = "Sequenze di attivita'"; PgProfiles = 'Profili di selezione'
     PgDomain = 'Dominio e dati utente'; PgShare = 'Deployment share e rete' }
 $script:CurrentPage = 'PgWelcome'
 
@@ -478,6 +478,7 @@ function Update-Page([string]$Name) {
         'PgRules'     { Update-PcPreview }
         'PgAutopilot' { Update-AutopilotLists }
         'PgMedia'     { Update-MediaView }
+        'PgUtility'   { Update-ToolsList }
         'PgTools'     { Update-ToolsView }
         'PgTS'        { Update-TsColumns; Update-StepFilter }
         'PgProfiles'  { }
@@ -615,8 +616,8 @@ function Update-OSFiles {
 # Windows importati (pagina Sistemi operativi) come scelta diretta per l'immagine personalizzata:
 # scegliendone uno si compilano file e indice, senza cercare di nuovo il file.
 function Get-ImportedOsList {
-    $rows = if ($script:Tables.OperatingSystems) { @($script:Tables.OperatingSystems.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $_['File'] } | ForEach-Object { [pscustomobject]@{ Name = [string]$_['Name']; File = [string]$_['File']; Index = [int]$_['Index']; ImageName = [string]$_['ImageName'] } }) }
-            elseif ($script:Project) { @($script:Project.OperatingSystems | Where-Object { $_ -and $_.File } | ForEach-Object { [pscustomobject]@{ Name = [string]$_.Name; File = [string]$_.File; Index = [int]$_.Index; ImageName = [string]$_.ImageName } }) }
+    $rows = if ($script:Tables.OperatingSystems) { @($script:Tables.OperatingSystems.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $_['File'] -and $_['Active'] } | ForEach-Object { [pscustomobject]@{ Name = [string]$_['Name']; File = [string]$_['File']; Index = [int]$_['Index']; ImageName = [string]$_['ImageName'] } }) }
+            elseif ($script:Project) { @($script:Project.OperatingSystems | Where-Object { $_ -and $_.File -and ($null -eq $_.Active -or $_.Active) } | ForEach-Object { [pscustomobject]@{ Name = [string]$_.Name; File = [string]$_.File; Index = [int]$_.Index; ImageName = [string]$_.ImageName } }) }
             else { @() }
     $rows
 }
@@ -689,6 +690,12 @@ function Update-AutopilotLists {
     Get-ChildItem "$ws\Automate\Provisioning" -Filter *.ppkg -ErrorAction SilentlyContinue | ForEach-Object { [void]$UI.PpList.Items.Add($_.Name) }
     $script:Project.Autopilot.Profiles = @($UI.ApList.Items)
     $script:Project.Autopilot.Provisioning = @($UI.PpList.Items)
+}
+
+function Update-ToolsList {
+    $d = Join-Path $script:Project.Workspace 'Tools'
+    $UI.ToolList.Items.Clear()
+    Get-ChildItem $d -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { [void]$UI.ToolList.Items.Add($_.Name) }
 }
 
 function Update-MediaView {
@@ -1593,6 +1600,28 @@ $UI.PpAdd.Add_Click({
 })
 $UI.PpRemove.Add_Click({ if ($UI.PpList.SelectedItem -and (Confirm-Msg ((Tr "Eliminare definitivamente {0} dal workspace?`n`nIl file non va nel Cestino.") -f $UI.PpList.SelectedItem))) { Remove-Item (Join-Path $script:Project.Workspace "Automate\Provisioning\$($UI.PpList.SelectedItem)") -Force; Update-AutopilotLists } })
 
+$UI.ToolAdd.Add_Click({
+    $f = Select-File -Multi
+    if ($f) { $d = Join-Path $script:Project.Workspace 'Tools'; New-Item -ItemType Directory -Force $d | Out-Null; foreach ($x in $f) { Copy-Item $x $d -Force }; Update-ToolsList }
+})
+$UI.ToolRemove.Add_Click({ if ($UI.ToolList.SelectedItem -and (Confirm-Msg ((Tr "Eliminare definitivamente {0} dal workspace?`n`nIl file non va nel Cestino.") -f $UI.ToolList.SelectedItem))) { Remove-Item (Join-Path $script:Project.Workspace "Tools\$($UI.ToolList.SelectedItem)") -Force; Update-ToolsList } })
+$UI.ToolOpen.Add_Click({ if ($script:Project) { $d = Join-Path $script:Project.Workspace 'Tools'; New-Item -ItemType Directory -Force $d | Out-Null; Start-Process explorer.exe "`"$d`"" } })
+$UI.ToolNew.Add_Click({
+    if (-not $script:Project) { return }
+    Invoke-Safe {
+        $n = Read-Input 'Nome del nuovo script (per gli strumenti sul supporto):' 'Strumento.ps1'
+        if (-not $n) { return }
+        if ($n -notmatch '\.(ps1|cmd|bat)$') { $n += '.ps1' }
+        $dir = Join-Path $script:Project.Workspace 'Tools'; New-Item -ItemType Directory -Force $dir | Out-Null
+        $file = Join-Path $dir $n
+        if (-not (Test-Path $file)) {
+            $body = if ($n -like '*.ps1') { "# $n`r`n`$ErrorActionPreference = 'Stop'`r`n`r`n" } else { "@echo off`r`nrem $n`r`n`r`n" }
+            [IO.File]::WriteAllText($file, $body, (New-Object Text.UTF8Encoding($true)))
+        }
+        Update-ToolsList
+        Start-Process notepad.exe "`"$file`""
+    }
+})
 # Script
 $ScriptPhaseInfo = @{
     StartNet      = 'WinPE, all''avvio, prima del deploy. Unita'' X:, rete forse non ancora pronta.'
@@ -2105,7 +2134,7 @@ $PageActions = @{
     PgTemplate  = @('TplCreate', 'TplUse', 'TplRefresh')
     PgWorkspace = @('WsCreate', 'WsOpen', 'WsRefresh')
     PgWinPE     = @('PeApply', 'PePreview')
-    PgOS        = @('OsImpIso', 'OsImpWim', 'OsImpScan', 'OsImpRemove', 'OsOffDownload')
+    PgOS        = @('OsImpIso', 'OsImpWim', 'OsImpScan', 'OsOffDownload')
     PgDrivers   = @('DrvLoad', 'DrvThisPC', 'DrvDownload', 'DrvImport', 'DrvExport', 'DrvScan')
     PgApps      = @('AppAdd', 'AppNew', 'AppScriptNew', 'AppRemove', 'AppImport', 'AppCheck')
     PgTS        = @('TsNew', 'TsCopy', 'TsRemove', 'TsStepAdd', 'TsStepScript')
@@ -2115,6 +2144,7 @@ $PageActions = @{
     PgDomain    = @('DjProvision', 'DjOpen', 'UsCopy')
     PgShare     = @('ShPublish', 'ShOpen', 'ShWds')
     PgMedia     = @('BuBuild', 'BuIsoOnly', 'BuOpenIso', 'VmNew', 'BuScript')
+    PgUtility   = @('ToolNew', 'ToolAdd', 'ToolOpen')
 }
 $GlobalActions = [ordered]@{ 'Salva' = 'TbSave'; 'Verifica progetto' = 'TbValidate'; 'Build completa' = 'TbBuild'; 'Aggiorna' = 'TbRefresh'; 'Guida' = 'TbHelp' }
 
@@ -2191,7 +2221,7 @@ function Add-OSImages([string[]]$Files) {
         foreach ($i in $imgs) {
             if ($script:Tables.OperatingSystems.Select("File = '$($rel.Replace("'", "''"))' AND Index = $($i.ImageIndex)").Count) { continue }
             $ver = ''; try { $ver = [string](Get-WindowsImage -ImagePath $f -Index $i.ImageIndex -ErrorAction Stop).Version } catch {}
-            Add-TableRow 'OperatingSystems' @{ Id = (Get-NextId 'OperatingSystems' 'OS'); Name = $i.ImageName; File = $rel; Index = [int]$i.ImageIndex; ImageName = $i.ImageName; Version = $ver; Server = ($i.ImageName -match 'Server') }
+            Add-TableRow 'OperatingSystems' @{ Id = (Get-NextId 'OperatingSystems' 'OS'); Name = $i.ImageName; File = $rel; Index = [int]$i.ImageIndex; ImageName = $i.ImageName; Version = $ver; Server = ($i.ImageName -match 'Server'); Active = $true }
             $added++
         }
     }
@@ -2221,62 +2251,6 @@ $UI.OsImpScan.Add_Click({ Invoke-Safe {
     if (-not $files.Count) { Show-Msg "Nessun file .wim/.esd nelle sottocartelle di OS del workspace." | Out-Null; return }
     if (-not (Test-StudioAdmin)) { Show-Msg "Per leggere le edizioni serve eseguire DeployBench come amministratore." 'Warning' | Out-Null; return }
     Add-OSImages $files
-} })
-# File delle righe da togliere: Free = eliminabili, Used = ancora usati da un'altra edizione in elenco (un WIM ne contiene
-# piu' d'una), Custom = quello di Free scelto come immagine personalizzata del progetto. Solo file dentro il workspace.
-function Get-OsRemovalFiles($Rows) {
-    $ws = [IO.Path]::GetFullPath($script:Project.Workspace.TrimEnd('\') + '\')
-    $full = { param($f) if ($f) { try { [IO.Path]::GetFullPath([IO.Path]::Combine($ws, [string]$f)) } catch {} } }
-    $keep = @($script:Tables.OperatingSystems.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $Rows -notcontains $_ } | ForEach-Object { & $full $_['File'] })
-    $custom = $null
-    if ([string](($script:Bound | Where-Object { $_.Tag -eq 'c:OS.Source' }).SelectedItem.Tag) -eq 'CustomWim') {
-        $custom = & $full (($script:Bound | Where-Object { $_.Tag -eq 's:OS.CustomWim' }).Text)
-    }
-    $files = @($Rows | ForEach-Object { & $full $_['File'] } | Sort-Object -Unique | Where-Object { $_.StartsWith($ws, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $_ -PathType Leaf) })
-    $free = @($files | Where-Object { $keep -notcontains $_ })
-    @{ Free = $free; Used = @($files | Where-Object { $keep -contains $_ }); Custom = @($free | Where-Object { $_ -eq $custom }) }
-}
-# Rimuovi: come per i driver, il file va tolto anche dal progetto, altrimenti Salva e la build lo copiano ancora
-# nell'ISO (Media). Si chiede: Si' = riga + file nel Cestino, No = solo dall'elenco
-$UI.OsImpRemove.Add_Click({ Invoke-Safe {
-    $rows = @($UI.OsGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] } | ForEach-Object { $_.Row })
-    if (-not $rows.Count -or -not $script:Project) { return }
-    $files = Get-OsRemovalFiles $rows
-    $list = { param($l) ($l | ForEach-Object { '  ' + (Get-WsRelative $_) }) -join "`r`n" }
-    $msg = (Tr "Togliere dall'elenco {0} sistemi operativi importati?") -f $rows.Count
-    if ($files.Used.Count) { $msg += "`r`n`r`n" + ((Tr "Questi file restano nel progetto: li usa un'altra edizione in elenco.`r`n{0}") -f (& $list $files.Used)) }
-    $del = $false
-    if ($files.Free.Count) {
-        $size = (Get-Item -LiteralPath $files.Free | Measure-Object Length -Sum).Sum
-        $msg += "`r`n`r`n" + ((Tr "Spostare nel Cestino anche i file dal progetto ({0})?`r`n{1}`r`n`r`nSi' = spariscono dal progetto, e dall'ISO alla prossima creazione.`r`nNo = restano nella cartella OS: finiscono ancora nell'ISO se i contenuti sono inclusi.") -f (Format-Size ([double]$size)), (& $list $files.Free))
-        if ($files.Custom.Count) { $msg += "`r`n`r`n" + (Tr "ATTENZIONE: fra questi c'e' il Windows scelto per l'installazione (immagine personalizzata). Con Si' dovrai sceglierne un altro in questa pagina.") }
-        $r = [string](Show-Msg $msg 'Question' 'YesNoCancel')
-        if ($r -eq 'Cancel') { return }
-        $del = ($r -eq 'Yes')
-    } elseif (-not (Confirm-Msg $msg)) { return }
-    if ($del) {
-        Add-Type -AssemblyName Microsoft.VisualBasic
-        $osRoot = Join-Path $script:Project.Workspace.TrimEnd('\') 'OS'
-        $cw = $script:Bound | Where-Object { $_.Tag -eq 's:OS.CustomWim' }
-        foreach ($f in $files.Free) {
-            $rel = Get-WsRelative $f
-            # AllDialogs: se il file non entra nel Cestino (troppo grande, disco di rete) Windows chiede prima di eliminarlo per sempre
-            try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f, 'AllDialogs', 'SendToRecycleBin'); Write-Activity ((Tr 'File di Windows nel Cestino: {0}') -f $f) }
-            catch {
-                # File ancora li' (in uso o eliminazione annullata): la sua riga resta in elenco
-                if ($_.Exception.GetBaseException() -isnot [OperationCanceledException]) { Show-Msg ((Tr 'Impossibile spostare nel Cestino {0}: {1}') -f $f, $_.Exception.Message) 'Warning' | Out-Null }
-                $rows = @($rows | Where-Object { [string]$_['File'] -ne $rel })
-                continue
-            }
-            if ([string]$cw.Text -eq $rel) { $cw.Text = '' }
-            # Sottocartella di OS rimasta vuota: via anche quella
-            $dir = Split-Path $f
-            if ($dir -ne $osRoot -and (Get-WsRelative $dir) -like 'OS\*' -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove-Item -LiteralPath $dir -Force -ErrorAction SilentlyContinue }
-        }
-    }
-    foreach ($row in $rows) { $row.Delete() }
-    $script:Tables.OperatingSystems.AcceptChanges()
-    Update-TsColumns; Update-OSFiles
 } })
 
 # ---------------------------------------------------------------- Sequenze di attivita' e profili
@@ -2540,8 +2514,8 @@ $Win.Add_Closing({
 # In tutte le tabelle le azioni sulla riga selezionata restano spente finche' non si seleziona una riga
 # (Applicazioni e passi delle sequenze hanno la loro funzione: Update-AppSelButtons, Update-StepButtons)
 $SelectionButtons = [ordered]@{
-    OsGrid = @('OsImpRemove'); OsOffline = @('OsOffRemove'); DrvCustom = @('DrvRemove')
-    ProfGrid = @('ProfPickApps', 'ProfPickDrivers', 'ProfRemove'); ApList = @('ApRemove'); PpList = @('PpRemove')
+    OsOffline = @('OsOffRemove'); DrvCustom = @('DrvRemove')
+    ProfGrid = @('ProfPickApps', 'ProfPickDrivers', 'ProfRemove'); ApList = @('ApRemove'); PpList = @('PpRemove'); ToolList = @('ToolRemove')
 }
 foreach ($k in @((Get-StudioScriptDirs).Keys)) { $SelectionButtons["ScGrid$k"] = @(foreach ($a in 'Edit', 'Up', 'Down', 'Del', 'Cond', 'Test') { if ($UI["Sc$a$k"]) { "Sc$a$k" } }) }
 function Update-SelectionButtons([string]$Grid) {

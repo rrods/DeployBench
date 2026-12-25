@@ -138,6 +138,7 @@
           </TreeViewItem>
           <TreeViewItem Style="{StaticResource NavHeader}"><TreeViewItem.Header><TextBlock Text="Supporti"/></TreeViewItem.Header>
             <TreeViewItem Tag="PgMedia" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE88E;"/><TextBlock Text="Crea l'ISO e prova"/></StackPanel></TreeViewItem.Header></TreeViewItem>
+            <TreeViewItem Tag="PgUtility" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xEA86;"/><TextBlock Text="Utility"/></StackPanel></TreeViewItem.Header></TreeViewItem>
             <TreeViewItem Tag="PgTools" Style="{StaticResource NavItem}"><TreeViewItem.Header><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE90F;"/><TextBlock Text="Strumenti avanzati"/></StackPanel></TreeViewItem.Header></TreeViewItem>
           </TreeViewItem>
         </TreeView>
@@ -431,7 +432,7 @@
               <TextBlock Style="{StaticResource PageDesc}" Text="Immagini importate (come in MDT) da usare nelle sequenze di attivita' e, sotto, il Windows predefinito del progetto (OS 'project'): scaricato da Microsoft al momento del deploy (ESD), presente sulla chiavetta (cache offline) oppure un'immagine WIM personalizzata."/>
               <GroupBox Header="Sistemi operativi importati (Windows client e Server, per le sequenze di attivita')">
                 <StackPanel>
-                  <TextBlock Style="{StaticResource HintFull}" Text="Come 'Import Operating System' di MDT: copia install.wim/esd da una ISO, da un DVD/cartella di setup o da un WIM catturato in OS\&lt;nome&gt; del workspace. Ogni riga e' un'immagine (file + indice) che una sequenza di attivita' puo' installare. Windows Server: scegli l'indice dell'edizione (es. Datacenter con Esperienza desktop)."/>
+                  <TextBlock Style="{StaticResource HintFull}" Text="Come 'Import Operating System' di MDT: copia install.wim/esd da una ISO, da un DVD/cartella di setup o da un WIM catturato in OS\&lt;nome&gt; del workspace. Ogni riga e' un'immagine (file + indice) che una sequenza di attivita' puo' installare. Windows Server: scegli l'indice dell'edizione (es. Datacenter con Esperienza desktop). Togli la spunta Attiva per non proporre quell'edizione in WinPE: il file resta nel workspace e ricompare qui alla rilettura."/>
                   <DataGrid x:Name="OsGrid" Height="170" CanUserSortColumns="False">
                     <DataGrid.Columns>
                       <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="80"/>
@@ -441,13 +442,13 @@
                       <DataGridTextColumn Header="Edizione" Binding="{Binding ImageName}" Width="190"/>
                       <DataGridTextColumn Header="Versione" Binding="{Binding Version}" Width="90"/>
                       <DataGridTemplateColumn Header="Server" Width="55"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource GridCheck}" IsChecked="{Binding Server, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                      <DataGridTemplateColumn Header="Attiva in PE" Width="90"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox Style="{StaticResource GridCheck}" IsChecked="{Binding Active, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                     </DataGrid.Columns>
                   </DataGrid>
                   <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <Button x:Name="OsImpIso" Content="Importa da ISO..."/>
                     <Button x:Name="OsImpWim" Content="Importa WIM/ESD..."/>
                     <Button x:Name="OsImpScan" Content="Leggi edizioni dai file"/>
-                    <Button x:Name="OsImpRemove" Content="Rimuovi" IsEnabled="False"/>
                   </StackPanel>
                 </StackPanel>
               </GroupBox>
@@ -1022,6 +1023,26 @@
                     <CheckBox Tag="b:VM.CheckpointVM" Content="Crea checkpoint"/>
                   </WrapPanel>
                   <StackPanel Orientation="Horizontal" Margin="0,6,0,0"><Button x:Name="VmNew" Content="Crea VM di test"/></StackPanel>
+                </StackPanel>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ============ UTILITY ============ -->
+          <ScrollViewer x:Name="PgUtility" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,18">
+              <TextBlock Style="{StaticResource PageTitle}" Text="Utility"/>
+              <TextBlock Style="{StaticResource PageDesc}" Text="File e script utili copiati sul supporto di avvio nella cartella OSDCloud\Tools (chiavetta, ISO o disco). Non vengono eseguiti durante il deploy: restano sul supporto per quando servono (controlli, manutenzione, strumenti vari)."/>
+              <GroupBox Header="Strumenti sul supporto (OSDCloud\Tools)">
+                <StackPanel>
+                  <ListBox x:Name="ToolList" Height="150"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="ToolNew" Content="Nuovo script..."/>
+                    <Button x:Name="ToolAdd" Content="Aggiungi file..."/>
+                    <Button x:Name="ToolRemove" Content="Rimuovi" IsEnabled="False"/>
+                    <Button x:Name="ToolOpen" Content="Apri cartella"/>
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource PageDesc}" Margin="0,6,0,0" Text="Servono i contenuti sul supporto (opzione &quot;Copia i contenuti sul supporto&quot; nella pagina Crea l'ISO). La copia avviene quando si crea il supporto."/>
                 </StackPanel>
               </GroupBox>
             </StackPanel>

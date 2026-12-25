@@ -234,8 +234,12 @@ try {
         Add-Type -AssemblyName System.Windows.Forms
         Add-Type -AssemblyName System.Drawing
         [System.Windows.Forms.Application]::EnableVisualStyles()
-        $cGray = [System.Drawing.SystemColors]::GrayText
-        $cOk = [System.Drawing.Color]::Green; $cWarn = [System.Drawing.Color]::DarkOrange; $cErr = [System.Drawing.Color]::Firebrick
+        $cGray = [System.Drawing.Color]::FromArgb(120, 128, 140)
+        $cOk = [System.Drawing.Color]::FromArgb(22, 138, 70); $cWarn = [System.Drawing.Color]::FromArgb(190, 120, 0); $cErr = [System.Drawing.Color]::FromArgb(196, 52, 52)
+        $script:cAccent = [System.Drawing.Color]::FromArgb(30, 111, 208); $script:cBorder = [System.Drawing.Color]::FromArgb(225, 229, 235); $cInk = [System.Drawing.Color]::FromArgb(28, 32, 40); $cWhite = [System.Drawing.Color]::White
+        $script:fCard = New-Object System.Drawing.Font("Segoe UI", 9.5, [System.Drawing.FontStyle]::Bold)
+        function Set-FlatBtn($b) { $b.FlatStyle = "Flat"; $b.FlatAppearance.BorderColor = $script:cBorder; $b.FlatAppearance.BorderSize = 1; $b.BackColor = [System.Drawing.Color]::White; $b.UseVisualStyleBackColor = $false }
+        function Set-PrimaryBtn($b) { $b.FlatStyle = "Flat"; $b.FlatAppearance.BorderSize = 0; $b.BackColor = $script:cAccent; $b.ForeColor = [System.Drawing.Color]::White; $b.Font = New-Object System.Drawing.Font("Segoe UI", 9.5, [System.Drawing.FontStyle]::Bold); $b.UseVisualStyleBackColor = $false }
 
         $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
         $fw = [int][math]::Min(800, $wa.Width - 10)
@@ -245,27 +249,28 @@ try {
         $Form.Size = New-Object System.Drawing.Size($fw, $fh)
         $Form.StartPosition = "CenterScreen"; $Form.FormBorderStyle = "FixedDialog"
         $Form.MaximizeBox = $false; $Form.MinimizeBox = $false; $Form.TopMost = $true
-        $Form.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
+        $Form.Font = New-Object System.Drawing.Font("Segoe UI", 9.5); $Form.BackColor = $cWhite
 
         $Header = New-Object System.Windows.Forms.Panel
-        $Header.Dock = "Top"; $Header.Height = 64; $Header.BackColor = [System.Drawing.SystemColors]::Window
+        $Header.Dock = "Top"; $Header.Height = 66; $Header.BackColor = $cWhite
         $Form.Controls.Add($Header)
-        $HLine = New-Object System.Windows.Forms.Label; $HLine.Dock = "Bottom"; $HLine.Height = 2; $HLine.BorderStyle = "Fixed3D"; $Header.Controls.Add($HLine)
-        $TitleLbl = New-Ctl 'System.Windows.Forms.Label' 18 10 ($fw - 40) 24 $Title
-        $TitleLbl.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold); $Header.Controls.Add($TitleLbl)
+        $HLine = New-Object System.Windows.Forms.Panel; $HLine.Dock = "Bottom"; $HLine.Height = 1; $HLine.BackColor = $script:cBorder; $Header.Controls.Add($HLine)
+        $HBar = New-Object System.Windows.Forms.Panel; $HBar.SetBounds(18, 16, 4, 34); $HBar.BackColor = $script:cAccent; $Header.Controls.Add($HBar)
+        $TitleLbl = New-Ctl 'System.Windows.Forms.Label' 34 12 ($fw - 56) 26 $Title
+        $TitleLbl.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold); $TitleLbl.ForeColor = $cInk; $Header.Controls.Add($TitleLbl)
         $osText = if ($Deploy.OS.Source -eq 'CustomWim' -and $Deploy.OS.ImageName) { "$($Deploy.OS.ImageName) $($Deploy.OS.ImageVersion)".Trim() } elseif ($Deploy.OS.Source -eq 'CustomWim') { (T "Immagine {0}, indice {1}") -f (([string]$Deploy.OS.CustomWim) -split '[\\/]')[-1], $Deploy.OS.ImageIndex } elseif ($Deploy.OS.Source -eq 'Url') { (T "Immagine da URL, indice {0}") -f $Deploy.OS.ImageIndex } else { "$($Deploy.OS.Name) $($Deploy.OS.Edition) $($Deploy.OS.Language)" }
-        $Ver = New-Ctl 'System.Windows.Forms.Label' 20 36 ($fw - 40) 20 ("$osText   |   " + ((T "{0} app   |   {1} pacchetti driver") -f $Catalog.Count, ($Options.Count - 1)) + $(if ($Deploy.Created) { "   |   " + ((T "chiavetta del {0} (DeployBench {1})") -f ([string]$Deploy.Created -replace 'T', ' ' -replace ':\d\d$', ''), $Deploy.Studio) } else { '' }))
+        $Ver = New-Ctl 'System.Windows.Forms.Label' 35 42 ($fw - 40) 20 ("$osText   |   " + ((T "{0} app   |   {1} pacchetti driver") -f $Catalog.Count, ($Options.Count - 1)) + $(if ($Deploy.Created) { "   |   " + ((T "chiavetta del {0} (DeployBench {1})") -f ([string]$Deploy.Created -replace 'T', ' ' -replace ':\d\d$', ''), $Deploy.Studio) } else { '' }))
         $Ver.ForeColor = $cGray; $Ver.Font = New-Object System.Drawing.Font("Segoe UI", 8.5); $Header.Controls.Add($Ver)
 
-        $Bottom = New-Object System.Windows.Forms.Panel; $Bottom.Dock = "Bottom"; $Bottom.Height = 52; $Form.Controls.Add($Bottom)
-        $BLine = New-Object System.Windows.Forms.Label; $BLine.Dock = "Top"; $BLine.Height = 2; $BLine.BorderStyle = "Fixed3D"; $Bottom.Controls.Add($BLine)
-        $Content = New-Object System.Windows.Forms.Panel; $Content.Dock = "Fill"; $Content.AutoScroll = $true; $Form.Controls.Add($Content); $Content.BringToFront()
+        $Bottom = New-Object System.Windows.Forms.Panel; $Bottom.Dock = "Bottom"; $Bottom.Height = 54; $Bottom.BackColor = $cWhite; $Form.Controls.Add($Bottom)
+        $BLine = New-Object System.Windows.Forms.Panel; $BLine.Dock = "Top"; $BLine.Height = 1; $BLine.BackColor = $script:cBorder; $Bottom.Controls.Add($BLine)
+        $Content = New-Object System.Windows.Forms.Panel; $Content.Dock = "Fill"; $Content.AutoScroll = $true; $Content.BackColor = $cWhite; $Form.Controls.Add($Content); $Content.BringToFront()
 
         $CX = 14
         $CW = $fw - 2 * $CX - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 16
         $script:CY = 10
-        function Add-Card([string]$Caption, [int]$H) { $card = New-Ctl 'System.Windows.Forms.GroupBox' $CX $script:CY $CW $H $Caption; $Content.Controls.Add($card); $script:CY += $H + 8; return $card }
-        function Add-Field($Parent, $x, $y, $w, $Caption) { $l = New-Ctl 'System.Windows.Forms.Label' $x $y $w 20 $Caption; $Parent.Controls.Add($l) }
+        function Add-Card([string]$Caption, [int]$H) { $card = New-Object System.Windows.Forms.Panel; $card.SetBounds($CX, $script:CY, $CW, $H); $card.BackColor = $cWhite; $cap = $Caption; $card.Add_Paint({ param($s, $e) $e.Graphics.SmoothingMode = "AntiAlias"; $pen = New-Object System.Drawing.Pen($script:cBorder, 1); $e.Graphics.DrawRectangle($pen, 0, 0, ($s.Width - 1), ($s.Height - 1)); $pen.Dispose(); $br = New-Object System.Drawing.SolidBrush($script:cAccent); $e.Graphics.DrawString($cap, $script:fCard, $br, 10, 8); $br.Dispose() }.GetNewClosure()); $Content.Controls.Add($card); $script:CY += $H + 8; return $card }
+        function Add-Field($Parent, $x, $y, $w, $Caption) { $l = New-Ctl 'System.Windows.Forms.Label' $x $y $w 20 $Caption; $l.ForeColor = $cGray; $Parent.Controls.Add($l) }
         $Half = [int](($CW - 45) / 2)
 
         # Computer
@@ -450,8 +455,8 @@ try {
             $ListH = if ($Loose.Count) { 26 * [math]::Max(1, [math]::Min($rows, $MaxRows)) + 4 } else { 0 }
             $GroupH = 34 * $GroupNames.Count
             $AppCard = Add-Card (T "Applicazioni") (62 + $GroupH + $ListH + 8)
-            $AllBtn = New-Ctl 'System.Windows.Forms.Button' 15 24 110 26 (T "Seleziona tutte"); $AppCard.Controls.Add($AllBtn)
-            $NoneBtn = New-Ctl 'System.Windows.Forms.Button' 131 24 110 26 (T "Nessuna"); $AppCard.Controls.Add($NoneBtn)
+            $AllBtn = New-Ctl 'System.Windows.Forms.Button' 15 24 110 26 (T "Seleziona tutte"); Set-FlatBtn $AllBtn; $AppCard.Controls.Add($AllBtn)
+            $NoneBtn = New-Ctl 'System.Windows.Forms.Button' 131 24 110 26 (T "Nessuna"); Set-FlatBtn $NoneBtn; $AppCard.Controls.Add($NoneBtn)
             $AppFind = $null
             if ($rows -gt $MaxRows) {
                 $fx = 262
@@ -463,7 +468,7 @@ try {
             foreach ($g in $GroupNames) {
                 $ga = @($Catalog | Where-Object { ([string]$_.Group).Trim() -eq $g })
                 $gb = New-Ctl 'System.Windows.Forms.Button' 15 $gy 230 28 ([string][char]0x25B8 + "  $g  (" + $ga.Count + ")"); $gb.TextAlign = 'MiddleLeft'; $gb.Tag = $g
-                $gb.Font = New-Object System.Drawing.Font($Form.Font, [System.Drawing.FontStyle]::Bold)
+                $gb.Font = New-Object System.Drawing.Font($Form.Font, [System.Drawing.FontStyle]::Bold); Set-FlatBtn $gb
                 $gl = New-Ctl 'System.Windows.Forms.Label' 256 ($gy + 5) ($CW - 280) 20 ""; $gl.ForeColor = $cGray
                 $AppCard.Controls.Add($gb); $AppCard.Controls.Add($gl); $Wzs.GroupLbl[$g] = $gl
                 $gb.Add_Click({ $g = [string]$this.Tag; Show-WzAppPicker $g @($Catalog | Where-Object { ([string]$_.Group).Trim() -eq $g }) })
@@ -511,8 +516,8 @@ try {
 
         $ChkCard = Add-Card (T "Verifiche prima di cancellare il disco") 160
 
-        $StartButton = New-Ctl 'System.Windows.Forms.Button' ($fw - 222) 12 100 28 (T "Installa"); $Bottom.Controls.Add($StartButton)
-        $CancelButton = New-Ctl 'System.Windows.Forms.Button' ($fw - 114) 12 90 28 (T "Annulla"); $Bottom.Controls.Add($CancelButton)
+        $StartButton = New-Ctl 'System.Windows.Forms.Button' ($fw - 240) 12 104 30 (T "Installa"); Set-PrimaryBtn $StartButton; $Bottom.Controls.Add($StartButton)
+        $CancelButton = New-Ctl 'System.Windows.Forms.Button' ($fw - 126) 12 92 30 (T "Annulla"); Set-FlatBtn $CancelButton; $Bottom.Controls.Add($CancelButton)
         $Hint = New-Ctl 'System.Windows.Forms.Label' 14 17 ($fw - 250) 20 ""; $Hint.ForeColor = $cGray; $Bottom.Controls.Add($Hint)
         $Form.CancelButton = $CancelButton   # niente AcceptButton: un Invio in una casella non deve avviare la cancellazione
 
