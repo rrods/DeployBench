@@ -251,6 +251,29 @@ elenca solo le variabili che valgono per quell'app, ognuna con il pulsante **Cop
 
 ![Dettagli app](images/08b-app-details.jpg)
 
+#### App che installano un altro programma (script wrapper)
+
+Un'app di **tipo `ps1`** e' uno script, non un installer: DeployBench la esegue con
+`powershell -File` e la cartella dello script come cartella di lavoro, quindi dentro
+lo script `$PSScriptRoot` e' la cartella dell'app. Serve quando l'installazione non e'
+un semplice `.exe`/`.msi` ma richiede logica attorno (precheck, piu' file, verifiche,
+copie, attivazione): lo script puo' lanciare lui stesso l'installer vero.
+
+Due cose a cui fare attenzione:
+
+- **L'import copia un solo file.** *Aggiungi > Installer...* copia nel progetto **solo**
+  il file che scegli, non la cartella. Se il tuo script lancia un `.exe` separato, quell'exe
+  **non** viene portato dietro. Prepara tu la cartella in `Apps\<NomeApp>\` con dentro **lo
+  script e tutti i file che gli servono** (installer, librerie, sottocartelle), poi aggiungi
+  la riga con **Tipo = ps1** e **File = `<NomeApp>\<script>.ps1`**. In alternativa
+  *Aggiungi > Script PowerShell...* crea gia' la cartella con un modello: ci lasci cadere
+  gli altri file.
+- **Verifica file controlla solo lo script.** Il pulsante *Verifica file* (e il conteggio
+  "File mancanti") guarda **solo** il file indicato in *File*, cioe' il `.ps1`, non gli altri
+  file nella cartella. Se dimentichi l'installer accanto allo script, DeployBench **non** te
+  lo segnala: te ne accorgi solo al deploy, quando lo script fallisce perche' non trova il
+  suo installer. Controlla tu che nella cartella ci sia tutto.
+
 #### App che hanno bisogno di internet
 
 Spunta la colonna **Internet** (oppure **Serve internet** in **Dettagli...**) per le app da saltare quando il PC non è

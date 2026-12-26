@@ -251,6 +251,28 @@ apply to that app, each with a **Copy** button.
 
 ![App details](images/08b-app-details.jpg)
 
+#### Apps that install another program (wrapper script)
+
+An app of **type `ps1`** is a script, not an installer: DeployBench runs it with
+`powershell -File` and the script's folder as the working directory, so inside the script
+`$PSScriptRoot` is the app's folder. Use it when the install is not a plain `.exe`/`.msi`
+but needs logic around it (prechecks, several files, verifications, copies, activation):
+the script can launch the real installer itself.
+
+Two things to watch:
+
+- **Importing copies a single file.** *Add > Installer...* copies **only** the file you pick
+  into the project, not the folder. If your script launches a separate `.exe`, that exe is
+  **not** brought along. Prepare the folder yourself under `Apps\<AppName>\` with **the
+  script and every file it needs** (installer, libraries, subfolders), then add the row with
+  **Type = ps1** and **File = `<AppName>\<script>.ps1`**. Or *Add > PowerShell script...*
+  creates the folder with a template: just drop the other files in.
+- **Check files only checks the script.** The *Check files* button (and the "Missing files"
+  count) looks **only** at the file set in *File*, i.e. the `.ps1`, not the other files in the
+  folder. If you forget the installer next to the script, DeployBench does **not** warn you:
+  you find out only at deploy time, when the script fails because it cannot find its installer.
+  Make sure everything is in the folder yourself.
+
 #### Apps that need internet
 
 Tick the **Internet** column (or **Needs internet** in **Details...**) for the apps to skip when the PC is offline, for
