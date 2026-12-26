@@ -269,7 +269,7 @@ try {
         $CX = 14
         $CW = $fw - 2 * $CX - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth - 16
         $script:CY = 10
-        function Add-Card([string]$Caption, [int]$H) { $card = New-Object System.Windows.Forms.Panel; $card.SetBounds($CX, $script:CY, $CW, $H); $card.BackColor = $cWhite; $cap = $Caption; $card.Add_Paint({ param($s, $e) $e.Graphics.SmoothingMode = "AntiAlias"; $pen = New-Object System.Drawing.Pen($script:cBorder, 1); $e.Graphics.DrawRectangle($pen, 0, 0, ($s.Width - 1), ($s.Height - 1)); $pen.Dispose(); $br = New-Object System.Drawing.SolidBrush($script:cAccent); $e.Graphics.DrawString($cap, $script:fCard, $br, 10, 8); $br.Dispose() }.GetNewClosure()); $Content.Controls.Add($card); $script:CY += $H + 8; return $card }
+        function Add-Card([string]$Caption, [int]$H) { $card = New-Object System.Windows.Forms.Panel; $card.SetBounds($CX, $script:CY, $CW, $H); $card.BackColor = $cWhite; $cap = $Caption; $bc = $script:cBorder; $ac = $script:cAccent; $cf = $script:fCard; $card.Add_Paint({ param($s, $e) $e.Graphics.SmoothingMode = "AntiAlias"; $pen = New-Object System.Drawing.Pen($bc, 1); $e.Graphics.DrawRectangle($pen, 0, 0, ($s.Width - 1), ($s.Height - 1)); $pen.Dispose(); $br = New-Object System.Drawing.SolidBrush($ac); $e.Graphics.DrawString($cap, $cf, $br, 10, 8); $br.Dispose() }.GetNewClosure()); $Content.Controls.Add($card); $script:CY += $H + 8; return $card }
         function Add-Field($Parent, $x, $y, $w, $Caption) { $l = New-Ctl 'System.Windows.Forms.Label' $x $y $w 20 $Caption; $l.ForeColor = $cGray; $Parent.Controls.Add($l) }
         $Half = [int](($CW - 45) / 2)
 
