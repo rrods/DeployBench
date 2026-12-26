@@ -238,7 +238,8 @@ These are the pages people change most, in the order of the new-project wizard.
    Apps install in table order, top to bottom: move an app with **▲ Up** / **▼ Down**.
    The **Options** column sums up the rest (space, verify, console, timeout).
    **Selected app:** acts on the highlighted row: **Details...**, **Edit script** (script apps), **Open folder**,
-   **Test in Sandbox**, move up/down, **Remove**.
+   **Test in Sandbox**, move up/down, **Remove**. Like OS and drivers, **Remove** also asks whether to send the removed
+   apps' folders under `Apps\` to the Recycle Bin, so they also leave the ISO at the next build.
 3. **Details...** opens all the settings of the selected app.
 4. **Internet**: tick the apps that download something while they install. They are skipped if the PC is offline.
 

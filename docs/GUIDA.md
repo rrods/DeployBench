@@ -238,7 +238,8 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
    Le app si installano nell'ordine della tabella, dall'alto in basso: sposta un'app con **▲ Su** / **▼ Giù**.
    La colonna **Opzioni** riassume il resto (spazio, verifica, console, timeout).
    **App selezionata:** agisce sulla riga evidenziata: **Dettagli...**, **Modifica script** (app di tipo script),
-   **Apri cartella**, **Prova in Sandbox**, sposta su/giù, **Rimuovi**.
+   **Apri cartella**, **Prova in Sandbox**, sposta su/giù, **Rimuovi**. Come per OS e driver, **Rimuovi** chiede anche se
+   spostare nel Cestino le cartelle in `Apps\` delle app tolte: così spariscono anche dall'ISO alla prossima creazione.
 3. **Dettagli...** apre tutte le impostazioni dell'app scelta.
 4. **Internet**: spunta le app che scaricano qualcosa mentre si installano. Se il PC non è connesso vengono saltate.
 

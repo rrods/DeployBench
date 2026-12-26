@@ -1561,9 +1561,34 @@ $UI.AppScriptEdit.Add_Click({
     if ([string]$rv.Row.Type -ne 'ps1' -or -not (Test-Path -LiteralPath $p)) { Show-Msg ((Tr "L'app selezionata non e' uno script .ps1 o il file non c'e': {0}") -f $p) 'Warning' | Out-Null; return }
     Start-Process notepad.exe "`"$p`""
 })
+# Rimuovi: come per i driver, le cartelle delle app vanno tolte anche dal progetto, altrimenti Salva e la build le
+# copiano ancora nell'ISO (Media). Si chiede: Si' = righe + cartelle nel Cestino, No = solo dall'elenco.
 $UI.AppRemove.Add_Click({
-    $n = @($UI.AppGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] }).Count
-    if ($n -and (Confirm-Msg ((Tr "Togliere dall'elenco {0} applicazioni?`n`nLe loro cartelle in Apps restano nel progetto e finiscono ancora nell'ISO: se non servono piu', eliminale dalla cartella Apps del workspace.") -f $n))) { Remove-SelectedRows $UI.AppGrid; Update-AppInfo }
+    $sel = @($UI.AppGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] })
+    if (-not $sel.Count -or -not $script:Project) { return }
+    $selRows = @($sel | ForEach-Object { $_.Row })
+    # Cartelle ancora usate da app che NON vengono rimosse (es. due righe sulla stessa cartella): non si toccano
+    $keep = @($script:Tables.Apps.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $selRows -notcontains $_ } | ForEach-Object { ([string]$_['Folder']).Trim(' .\/').ToLower() } | Where-Object { $_ })
+    $dirs = @($selRows | ForEach-Object { ([string]$_['Folder']).Trim(' .\/') } | Where-Object { $_ -and ($keep -notcontains $_.ToLower()) } | Sort-Object -Unique | ForEach-Object { Join-Path $script:Project.Workspace ('Apps\' + $_) } | Where-Object { Test-Path -LiteralPath $_ })
+    $del = $false
+    if ($dirs.Count) {
+        $size = (Get-ChildItem -LiteralPath $dirs -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+        $names = ($dirs | ForEach-Object { '  ' + $_.Substring($script:Project.Workspace.Length + 1) }) -join "`r`n"
+        $msg = (Tr "Spostare nel Cestino anche le cartelle in Apps dal progetto ({0})?`r`n`r`n{1}`r`n`r`nSi' = spariscono dal progetto, e dall'ISO alla prossima creazione.`r`nNo = restano nel progetto: finiscono ancora nell'ISO.") -f (Format-Size ([double]$size)), $names
+        $r = Show-Msg $msg 'Question' 'YesNoCancel'
+        if ([string]$r -eq 'Cancel') { return }
+        $del = ([string]$r -eq 'Yes')
+    } else {
+        if (-not (Confirm-Msg ((Tr "Togliere dall'elenco {0} applicazioni?") -f $sel.Count))) { return }
+    }
+    if ($del) {
+        Add-Type -AssemblyName Microsoft.VisualBasic
+        foreach ($d in $dirs) {
+            try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($d, 'OnlyErrorDialogs', 'SendToRecycleBin'); Write-Activity ((Tr 'Cartella app nel Cestino: {0}') -f $d) }
+            catch { Show-Msg ((Tr 'Impossibile spostare nel Cestino {0}: {1}') -f $d, $_.Exception.Message) 'Warning' | Out-Null }
+        }
+    }
+    Remove-SelectedRows $UI.AppGrid; Update-AppInfo
 })
 foreach ($ph in 'SetupComplete', 'Desktop') {
     $UI["ScUp$ph"].Tag = $ph; $UI["ScDown$ph"].Tag = $ph
