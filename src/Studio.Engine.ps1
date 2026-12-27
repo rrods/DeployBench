@@ -206,7 +206,7 @@ function Get-StudioStartOSDCloudArgs($P, [switch]$ZTI) {
 # Seconda ISO spenta: nel modulo OSD del job si toglie da New-WindowsAdkISO il blocco che crea la _NoPrompt
 function Get-StudioNoPromptSkip($P) {
     if ($P.Media.NoPromptIso) { return '' }
-    @'
+    "    Remove-Item -LiteralPath $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'OSDCloud_NoPrompt.iso')) -Force -ErrorAction SilentlyContinue`r`n" + @'
     & (Get-Module OSD | Select-Object -First 1) {
         $def = ${function:New-WindowsAdkISO}.ToString()
         $from = $def.IndexOf('# Create NoPrompt ISO'); $to = $def.IndexOf('# Open Windows Explorer')
