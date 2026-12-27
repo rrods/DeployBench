@@ -203,12 +203,25 @@ function Get-StudioStartOSDCloudArgs($P, [switch]$ZTI) {
     $a -join ' '
 }
 
-function Get-StudioIsoCommand($P) { "New-OSDCloudISO -WorkspacePath $(ConvertTo-PSLiteral $P.Workspace)`r`n" + (Get-StudioIsoCheck $P) }
+# Seconda ISO spenta: nel modulo OSD del job si toglie da New-WindowsAdkISO il blocco che crea la _NoPrompt
+function Get-StudioNoPromptSkip($P) {
+    if ($P.Media.NoPromptIso) { return '' }
+    @'
+    & (Get-Module OSD | Select-Object -First 1) {
+        $def = ${function:New-WindowsAdkISO}.ToString()
+        $from = $def.IndexOf('# Create NoPrompt ISO'); $to = $def.IndexOf('# Open Windows Explorer')
+        if ($from -ge 0 -and $to -gt $from) { ${function:script:New-WindowsAdkISO} = [scriptblock]::Create($def.Remove($from, $to - $from)) }
+        else { Write-Host 'This OSD version cannot skip the NoPrompt ISO: it is deleted after creation.' -ForegroundColor Yellow }
+    }
+'@
+}
+function Get-StudioIsoCommand($P) { (Get-StudioNoPromptSkip $P) + "`r`n" + "New-OSDCloudISO -WorkspacePath $(ConvertTo-PSLiteral $P.Workspace)`r`n" + (Get-StudioIsoCheck $P) }
 # New-OSDCloudISO in caso di errore stampa solo un avviso e lascia l'ISO vecchia: si controlla la data
 function Get-StudioIsoCheck($P) {
     "    `$studioIso = Get-Item $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'OSDCloud.iso')) -ErrorAction SilentlyContinue`r`n" +
     "    if (-not `$studioIso -or `$studioIso.LastWriteTime -lt `$StudioJobStart) { throw ""ISO not created (OSDCloud.iso missing or old): check the warnings above. If the ISO is attached to a VM, detach it."" }`r`n" +
-    "    Write-Host (""ISO: {0} ({1:N1} GB)"" -f `$studioIso.FullName, (`$studioIso.Length / 1GB)) -ForegroundColor Green"
+    "    Write-Host (""ISO: {0} ({1:N1} GB)"" -f `$studioIso.FullName, (`$studioIso.Length / 1GB)) -ForegroundColor Green" +
+    $(if (-not $P.Media.NoPromptIso) { "`r`n    Remove-Item -LiteralPath $(ConvertTo-PSLiteral (Join-Path $P.Workspace 'OSDCloud_NoPrompt.iso')) -Force -ErrorAction SilentlyContinue" })
 }
 # Definizione di Get-StudioAdkStatus (Studio.Core) da mettere dentro i job, che girano in un processo separato
 function Get-StudioAdkStatusText { "function Get-StudioWimBuild {" + ${function:Get-StudioWimBuild}.ToString() + "}`r`nfunction Get-StudioAdkStatus {" + ${function:Get-StudioAdkStatus}.ToString() + "}" }
@@ -800,7 +813,7 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
         'EnableHyperV' { "    Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart | Out-Host`r`n    Write-Host 'Restart the PC to complete Hyper-V.' -ForegroundColor Yellow" }
         'NewTemplate'  { "    Clear-StudioMounts -Start`r`n" + (Get-StudioAdkGuard) + "`r`n" + (Get-StudioTemplateJob $P) }
         'NewWorkspace' { "    Clear-StudioMounts -Start`r`n" + (Get-StudioWorkspaceCommand $P) }
-        'EditWinPE'    { @('    Clear-StudioMounts -Start', (Get-StudioAdkGuard), (Get-StudioWsWimCheck $P), (Get-StudioMediaCopyLines $P), (Get-StudioPeSnapshot $P), ("    " + (Get-StudioWinPECommand $P)), (Get-StudioIsoCheck $P), (Get-StudioWinPECheck $P)) -join "`r`n" }
+        'EditWinPE'    { @('    Clear-StudioMounts -Start', (Get-StudioAdkGuard), (Get-StudioWsWimCheck $P), (Get-StudioMediaCopyLines $P), (Get-StudioPeSnapshot $P), (Get-StudioNoPromptSkip $P), ("    " + (Get-StudioWinPECommand $P)), (Get-StudioIsoCheck $P), (Get-StudioWinPECheck $P)) -join "`r`n" }
         'Build' {
             # Template (se assente) -> Workspace (se assente) -> WinPE -> ISO
             $b = @('    Clear-StudioMounts -Start', (Get-StudioAdkGuard))
@@ -822,6 +835,7 @@ function Get-StudioJobBody([string]$Action, $P, $Opt) {
             $b += Get-StudioMediaCopyLines $P
             # Edit-OSDCloudWinPE crea gia' le ISO alla fine (New-OSDCloudISO): non si rifanno una seconda volta
             $b += Get-StudioPeSnapshot $P
+            $b += Get-StudioNoPromptSkip $P
             $b += "    " + (Get-StudioWinPECommand $P)
             $b += Get-StudioIsoCheck $P
             $b += Get-StudioWinPECheck $P
@@ -1072,7 +1086,7 @@ function Get-StudioFullScript($P) {
     $o += "# 1. Template (WinPE from the ADK)"; $o += Get-StudioTemplateCommand $P; $o += ""
     $o += "# 2. Workspace"; $o += Get-StudioWorkspaceCommand $P; $o += ""
     if ($P.Media.CleanupLanguages) { $o += "# 2b. Media language cleanup"; $o += Get-StudioMediaCleanup $P; $o += "" }
-    $o += "# 3. WinPE customization"; $o += Get-StudioWinPECommand $P; $o += ""
+    $o += "# 3. WinPE customization"; $o += Get-StudioNoPromptSkip $P; $o += Get-StudioWinPECommand $P; $o += ""
     $o += "# 4. ISO (then write it to a stick with Rufus)"; $o += Get-StudioIsoCommand $P; $o += ""
     $o += "# Test in Hyper-V"; $o += (((Get-StudioVMCommand $P) -split "`r`n") | ForEach-Object { "# $_" }); $o += ""
     $o += "# Deploy (in WinPE): Start-OSDCloud $(Get-StudioStartOSDCloudArgs $P)"

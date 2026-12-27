@@ -375,7 +375,7 @@ function Show-OsProblems([string]$Intro) {
     $bad = @(Get-StudioOsProblems $script:Project)
     if (-not $bad.Count) { return $false }
     foreach ($b in $bad) { Write-Activity ((Tr 'ERRORE: {0}') -f $b) }
-    Show-Msg ((Tr $Intro) + "`n`n- " + ($bad -join "`n- ") + "`n`n" + (Tr "Scegli un Windows esistente in Sistemi operativi > Windows importato (o nella colonna Sistema operativo di Sequenze di attivita'), poi premi Salva.")) 'Error' | Out-Null
+    Show-Msg ((Tr $Intro) + "`n`n- " + ($bad -join "`n- ") + "`n`n" + (Tr "In Sistemi operativi usa Rimuovi mancanti/danneggiati (o reimporta i file) e controlla il Windows scelto nelle sequenze di attivita', poi premi Salva.")) 'Error' | Out-Null
     return $true
 }
 
@@ -610,7 +610,43 @@ function Update-WinPEPreview {
 function Update-OSFiles {
     $f = @(Get-ChildItem (Join-Path $script:Project.Workspace 'OS') -Recurse -Include *.esd, *.wim, *.swm -ErrorAction SilentlyContinue)
     $UI.OsOffFiles.Text = Tr $(if ($f.Count) { "File nel workspace (OS): " + (($f | ForEach-Object { "$($_.Name) ($(Format-Size $_.Length))" }) -join '; ') } else { "Nessun file Windows nella cartella OS del workspace." })
+    Update-OsState
     Update-OsImported
+}
+
+# Righe dell'elenco dei Windows importati e, fra queste, i file mancanti o danneggiati
+function Get-OsGridEntries { @($script:Tables.OperatingSystems.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $_['File'] } | ForEach-Object { [pscustomobject]@{ Name = [string]$_['Name']; File = [string]$_['File']; Index = [int]$(if ($_['Index'] -is [DBNull]) { 0 } else { $_['Index'] }) } }) }
+function Update-OsState {
+    if (-not $script:Tables.OperatingSystems) { return }
+    $bad = @(Get-StudioBrokenOs $script:Project.Workspace (Get-OsGridEntries))
+    $UI.OsGridState.Text = (@($bad | ForEach-Object { (Tr "Windows {0}: {1} ({2})") -f $_.Reason, $_.File, $_.Names }) -join "`n")
+    $UI.OsGridState.Visibility = if ($bad.Count) { 'Visible' } else { 'Collapsed' }
+}
+# Toglie dall'elenco il blocco intero (tutte le edizioni) di ogni file; se il file esiste si puo' spostare nel Cestino
+function Remove-OsFiles([string[]]$Files) {
+    if (-not $Files.Count) { return }
+    $rows = @($script:Tables.OperatingSystems.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $Files -contains [string]$_['File'] })
+    $ids = @($rows | ForEach-Object { [string]$_['Id'] })
+    $used = @($script:Tables.TaskSequences.Rows | Where-Object { $_.RowState -ne 'Deleted' -and $ids -contains [string]$_['OS'] } | ForEach-Object { [string]$_['Name'] })
+    $msg = (Tr "Togliere dall'elenco tutte le edizioni di questi file?`n`n{0}") -f (@($rows | ForEach-Object { "  $($_['File']) - $($_['Name'])" }) -join "`n")
+    if ($used.Count) { $msg += "`n`n" + ((Tr "Sequenze che li usano (poi scegli un altro Windows): {0}") -f ($used -join ', ')) }
+    $disk = @($Files | ForEach-Object { Join-Path $script:Project.Workspace $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+    if ($disk.Count) {
+        $msg += "`n`n" + (Tr "Alcuni file esistono ancora: se restano nella cartella OS finiscono nell'ISO.`nSi' = togli e sposta i file nel Cestino.`nNo = togli solo dall'elenco.")
+        $r = [string](Show-Msg $msg 'Question' 'YesNoCancel')
+        if ($r -eq 'Cancel') { return }
+        if ($r -eq 'Yes') {
+            Add-Type -AssemblyName Microsoft.VisualBasic
+            foreach ($f in $disk) {
+                try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($f, 'OnlyErrorDialogs', 'SendToRecycleBin') }
+                catch { Show-Msg ((Tr 'Impossibile spostare nel Cestino {0}: {1}') -f $f, $_.Exception.Message) 'Warning' | Out-Null; return }
+            }
+        }
+    } elseif (-not (Confirm-Msg $msg)) { return }
+    foreach ($row in $rows) { $row.Delete() }
+    $script:Tables.OperatingSystems.AcceptChanges()
+    Update-TsColumns
+    Update-OSFiles
 }
 
 # Windows importati (pagina Sistemi operativi) come scelta diretta per l'immagine personalizzata:
@@ -2106,7 +2142,7 @@ $UI.BuBuild.Add_Click({ Start-Action 'Build' 'Build completa' @{ Template = [boo
 $UI.BuIsoOnly.Add_Click({ if (-not (Test-Path "$($script:Project.Workspace)\Media\sources\boot.wim")) { Show-Msg "Il workspace non ha ancora l'immagine di avvio: esegui prima la build." 'Warning' | Out-Null; return }; Start-Action 'NewISO' 'Crea ISO' })
 $UI.BuOpenIso.Add_Click({ $iso = Get-ChildItem "$($script:Project.Workspace)\*.iso" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($iso) { Start-Process explorer.exe "/select,`"$($iso.FullName)`"" } else { Show-Msg "Nessuna ISO nel workspace: crea prima l'ISO." 'Warning' | Out-Null } })
 $UI.BuRufus.Add_Click({ Start-Process 'https://rufus.ie' })
-$UI.VmNew.Add_Click({ if (-not (Get-ChildItem "$($script:Project.Workspace)\*.iso" -ErrorAction SilentlyContinue)) { Show-Msg "Nessuna ISO nel workspace: crea prima l'ISO (Build con 'Crea anche l'ISO' o Crea solo ISO)." 'Warning' | Out-Null; return }; if (-not (Get-Command New-VM -ErrorAction SilentlyContinue)) { Show-Msg "Hyper-V non e' installato su questo PC (Prerequisiti)." 'Warning' | Out-Null; return }; Start-Action 'NewVM' 'Crea VM di test' })
+$UI.VmNew.Add_Click({ if (-not (Get-ChildItem "$($script:Project.Workspace)\*.iso" -ErrorAction SilentlyContinue)) { Show-Msg "Nessuna ISO nel workspace: crea prima l'ISO (Build con 'Crea anche l'ISO' o Crea solo ISO)." 'Warning' | Out-Null; return }; if (-not (Get-Command New-VM -ErrorAction SilentlyContinue)) { Show-Msg "Hyper-V non e' installato su questo PC (Prerequisiti)." 'Warning' | Out-Null; return }; if (-not $script:Project.Media.NoPromptIso) { Show-Msg "La VM di test usa la ISO _NoPrompt: attiva 'Crea anche la seconda ISO _NoPrompt' e ricrea l'ISO." 'Warning' | Out-Null; return }; Start-Action 'NewVM' 'Crea VM di test' })
 
 # Strumenti avanzati
 $UI.TlIpuRun.Add_Click({ if (Confirm-Msg "Avviare l'aggiornamento sul posto di QUESTO PC a $($UI.TlIpuName.Text)?") { Start-Action 'IPU' 'Aggiornamento sul posto' -NoSync } })
@@ -2159,7 +2195,7 @@ $PageActions = @{
     PgTemplate  = @('TplCreate', 'TplUse', 'TplRefresh')
     PgWorkspace = @('WsCreate', 'WsOpen', 'WsRefresh')
     PgWinPE     = @('PeApply', 'PePreview')
-    PgOS        = @('OsImpIso', 'OsImpWim', 'OsImpScan', 'OsOffDownload')
+    PgOS        = @('OsImpIso', 'OsImpWim', 'OsImpScan', 'OsRemoveBroken', 'OsOffDownload')
     PgDrivers   = @('DrvLoad', 'DrvThisPC', 'DrvDownload', 'DrvImport', 'DrvExport', 'DrvScan')
     PgApps      = @('AppAdd', 'AppNew', 'AppScriptNew', 'AppRemove', 'AppImport', 'AppCheck')
     PgTS        = @('TsNew', 'TsCopy', 'TsRemove', 'TsStepAdd', 'TsStepScript')
@@ -2242,7 +2278,8 @@ function Add-OSImages([string[]]$Files) {
     $added = 0
     foreach ($f in $Files) {
         $rel = Get-WsRelative $f; if (-not $rel) { continue }
-        $imgs = @(Get-WindowsImage -ImagePath $f -ErrorAction Stop)
+        try { $imgs = @(Get-WindowsImage -ImagePath $f -ErrorAction Stop) }
+        catch { Write-Activity ((Tr 'File Windows illeggibile, saltato: {0}') -f $f); continue }
         foreach ($i in $imgs) {
             if ($script:Tables.OperatingSystems.Select("File = '$($rel.Replace("'", "''"))' AND Index = $($i.ImageIndex)").Count) { continue }
             $ver = ''; try { $ver = [string](Get-WindowsImage -ImagePath $f -Index $i.ImageIndex -ErrorAction Stop).Version } catch {}
@@ -2252,6 +2289,7 @@ function Add-OSImages([string[]]$Files) {
     }
     Write-Activity "Sistemi operativi aggiunti: $added"
     Update-TsColumns
+    Update-OsState
 }
 function Get-SafeName([string]$s) { ($s -replace '[^A-Za-z0-9 ._-]', '' -replace '\s+', ' ').Trim() }
 $UI.OsImpIso.Add_Click({ Invoke-Safe {
@@ -2270,6 +2308,14 @@ $UI.OsImpWim.Add_Click({ Invoke-Safe {
     if (-not $name) { return }
     $script:PendingOsScan = $true
     Start-Action 'ImportOS' "Importa sistema operativo $name" @{ Source = $f; Folder = "OS\$name" } -NoOSD -NoSync
+} })
+$UI.OsRemove.Add_Click({ Invoke-Safe {
+    Remove-OsFiles @($UI.OsGrid.SelectedItems | Where-Object { $_ -is [System.Data.DataRowView] } | ForEach-Object { [string]$_['File'] } | Select-Object -Unique)
+} })
+$UI.OsRemoveBroken.Add_Click({ Invoke-Safe {
+    $bad = @(Get-StudioBrokenOs $script:Project.Workspace (Get-OsGridEntries))
+    if (-not $bad.Count) { Show-Msg "Nessun Windows mancante o danneggiato nell'elenco." | Out-Null; return }
+    Remove-OsFiles @($bad | ForEach-Object { $_.File })
 } })
 $UI.OsImpScan.Add_Click({ Invoke-Safe {
     $files = @(Get-ChildItem (Join-Path $script:Project.Workspace 'OS') -Directory -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem $_.FullName -Include *.wim, *.esd -Recurse -File -ErrorAction SilentlyContinue } | ForEach-Object FullName)
@@ -2539,7 +2585,7 @@ $Win.Add_Closing({
 # In tutte le tabelle le azioni sulla riga selezionata restano spente finche' non si seleziona una riga
 # (Applicazioni e passi delle sequenze hanno la loro funzione: Update-AppSelButtons, Update-StepButtons)
 $SelectionButtons = [ordered]@{
-    OsOffline = @('OsOffRemove'); DrvCustom = @('DrvRemove')
+    OsGrid = @('OsRemove'); OsOffline = @('OsOffRemove'); DrvCustom = @('DrvRemove')
     ProfGrid = @('ProfPickApps', 'ProfPickDrivers', 'ProfRemove'); ApList = @('ApRemove'); PpList = @('PpRemove'); ToolList = @('ToolRemove')
 }
 foreach ($k in @((Get-StudioScriptDirs).Keys)) { $SelectionButtons["ScGrid$k"] = @(foreach ($a in 'Edit', 'Up', 'Down', 'Del', 'Cond', 'Test') { if ($UI["Sc$a$k"]) { "Sc$a$k" } }) }

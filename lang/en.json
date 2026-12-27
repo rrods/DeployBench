@@ -1143,6 +1143,21 @@
                      "Installata la {0} (provata con {1})":  "Installed {0} (tested with {1})",
                      "{0} applicazioni, {1} in Apps.":  "{0} applications, {1} in Apps.",
                      "Avviato: {0}":  "Started: {0}",
-                     "Script app: {0}":  "App script: {0}"
-                 }
+                     "Script app: {0}":  "App script: {0}",
+                    "mancante":  "missing",
+                    "danneggiato":  "damaged",
+                    "indice non presente nel file":  "index not found in the file",
+                    "Windows {0}: {1} ({2})":  "Windows {0}: {1} ({2})",
+                    "In Sistemi operativi usa Rimuovi mancanti/danneggiati (o reimporta i file) e controlla il Windows scelto nelle sequenze di attivita', poi premi Salva.":  "In Operating Systems use Remove missing/damaged (or import the files again), check the Windows chosen in the task sequences, then press Save.",
+                    "Toglie tutte le edizioni del file scelto":  "Removes all editions of the selected file",
+                    "Rimuovi mancanti/danneggiati":  "Remove missing/damaged",
+                    "Togliere dall'elenco tutte le edizioni di questi file?\n\n{0}":  "Remove all editions of these files from the list?\n\n{0}",
+                    "Sequenze che li usano (poi scegli un altro Windows): {0}":  "Task sequences using them (choose another Windows afterwards): {0}",
+                    "Alcuni file esistono ancora: se restano nella cartella OS finiscono nell'ISO.\nSi' = togli e sposta i file nel Cestino.\nNo = togli solo dall'elenco.":  "Some files still exist: if they stay in the OS folder they end up in the ISO.\nYes = remove and move the files to the Recycle Bin.\nNo = remove from the list only.",
+                    "Nessun Windows mancante o danneggiato nell'elenco.":  "No missing or damaged Windows in the list.",
+                    "File Windows illeggibile, saltato: {0}":  "Unreadable Windows file, skipped: {0}",
+                    "Crea anche la seconda ISO _NoPrompt":  "Also create the second _NoPrompt ISO",
+                    "Spento: viene creata solo OSDCloud.iso (meno spazio e meno tempo). La _NoPrompt serve per le VM di test.":  "Off: only OSDCloud.iso is created (less space and time). _NoPrompt is used by test VMs.",
+                    "La VM di test usa la ISO _NoPrompt: attiva 'Crea anche la seconda ISO _NoPrompt' e ricrea l'ISO.":  "The test VM uses the _NoPrompt ISO: enable 'Also create the second _NoPrompt ISO' and create the ISO again."
+                }
 }

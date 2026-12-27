@@ -241,6 +241,7 @@ function New-StudioProjectDefault {
             UsbDiskNumber = -1; IsoPath = ''
             CleanupLanguages = $false      # toglie da Media le cartelle lingua non usate (supporto piu' piccolo)
             ConfigInMedia = $true          # sempre: la configurazione viaggia nell'ISO
+            NoPromptIso = $true            # seconda ISO (avvio senza "Premi un tasto"), serve alle VM di test
             ContentInMedia = $true         # Apps, Drivers, OS, DriverPacks e Tools nell'ISO (la chiavetta si crea con Rufus dall'ISO)
             ExternalLogs = $true           # cartella OSDCloudLogs nell'ISO (log per seriale): solo con WriteToUsb
             WriteToUsb = $false            # durante il deploy scrive log e stato sulla chiavetta (OSDCloud\Logs, OSDCloudLogs)
@@ -331,7 +332,8 @@ function Convert-StudioProjectPaths($Project, [switch]$ToRelative) {
 # Solo valori con '\': etichette come 'Export-WindowsDriver (questo PC)' non sono percorsi.
 function Get-StudioMissingPaths($Project) {
     $out = @()
-    foreach ($f in $script:StudioPathFields) {
+    # Drivers.Custom[].Source e' solo la cartella di origine dell'import: la build usa la copia in Drivers del workspace
+    foreach ($f in ($script:StudioPathFields | Where-Object { $_ -ne 'Drivers.Custom[].Source' })) {
         $vals = if ($f -match '^(.+)\[\]\.(.+)$') { $k = $Matches[2]; @(Get-StudioValue $Project $Matches[1]) | ForEach-Object { if ($_ -is [System.Collections.IDictionary]) { $_[$k] } } } else { @(Get-StudioValue $Project $f) }
         foreach ($v in $vals) { if ($v -and $v -notmatch '^https?://' -and ([string]$v).Contains('\') -and -not (Test-Path (Resolve-StudioPath $Project ([string]$v)))) { $out += [pscustomobject]@{ Campo = $f; Percorso = [string]$v } } }
     }
@@ -490,8 +492,32 @@ function Add-StudioRecent([string]$Workspace) {
 }
 
 # ---------------------------------------------------------------- Verifiche progetto
+# File WIM/ESD mancanti o illeggibili, uno per file con le edizioni che contiene. Entries: oggetti con Name, File, Index.
+$script:StudioWimCache = @{}
+function Get-StudioBrokenOs([string]$Workspace, $Entries) {
+    foreach ($g in @($Entries | Where-Object { $_ -and $_.File } | Group-Object { [string]$_.File })) {
+        $path = Join-Path $Workspace $g.Name
+        $why = ''
+        $item = if (Test-Path -LiteralPath $path -PathType Leaf) { Get-Item -LiteralPath $path }
+        if (-not $item) { $why = Tr 'mancante' }
+        elseif (-not $item.Length) { $why = Tr 'danneggiato' }
+        elseif (Test-StudioAdmin) {
+            # Get-WindowsImage richiede l'amministratore; il risultato si ricorda finche' il file non cambia
+            $key = "$path|$($item.Length)|$($item.LastWriteTimeUtc.Ticks)"
+            if (-not $script:StudioWimCache.ContainsKey($key)) {
+                try { $script:StudioWimCache[$key] = @(Get-WindowsImage -ImagePath $path -ErrorAction Stop | ForEach-Object { [int]$_.ImageIndex }) }
+                catch { $script:StudioWimCache[$key] = @() }
+            }
+            $idx = @($script:StudioWimCache[$key])
+            if (-not $idx.Count) { $why = Tr 'danneggiato' }
+            elseif (@($g.Group | Where-Object { [int]$_.Index -and $idx -notcontains [int]$_.Index }).Count) { $why = Tr 'indice non presente nel file' }
+        }
+        if ($why) { [pscustomobject]@{ File = $g.Name; Reason = $why; Names = (@($g.Group | ForEach-Object { [string]$_.Name } | Select-Object -Unique) -join ', ') } }
+    }
+}
+
 # Windows che il wizard installerebbe ma che non c'e' piu': un messaggio (gia' tradotto) per ogni problema, niente se va
-# tutto bene. Salva lo segnala, la creazione dell'ISO si ferma. Conta solo cio' che le sequenze attive usano davvero.
+# tutto bene. Salva lo segnala, la creazione dell'ISO si ferma. Contano anche tutti i Windows importati.
 function Get-StudioOsProblems($Project) {
     $mode = [string]$Project.WinPE.Startup.Mode
     if ($mode -notin 'Studio', 'ZTI') { return }   # le altre modalita' non usano l'immagine del progetto
@@ -502,12 +528,13 @@ function Get-StudioOsProblems($Project) {
         $f = [string]$Project.OS.CustomWim
         if (-not $f) { Tr "Nessun Windows scelto per l'installazione." }
         elseif (-not (Test-Path -LiteralPath (Join-Path $ws $f) -PathType Leaf)) { (Tr "Il Windows da installare non esiste piu' in questo percorso: {0}") -f (Join-Path $ws $f) }
+        else { foreach ($b in @(Get-StudioBrokenOs $ws ([pscustomobject]@{ Name = 'project'; File = $f; Index = $Project.OS.ImageIndex }))) { (Tr "Windows {0}: {1} ({2})") -f $b.Reason, $b.File, $b.Names } }
     }
     foreach ($t in @($ts | Where-Object { $_.OS -and $_.OS -ne 'project' })) {
         $o = @($Project.OperatingSystems | Where-Object { $_ -and $_.Id -eq $t.OS }) | Select-Object -First 1
         if (-not $o) { (Tr "Sequenza '{0}': il sistema operativo {1} non e' piu' nell'elenco.") -f $t.Name, $t.OS }
-        elseif (-not $o.File -or -not (Test-Path -LiteralPath (Join-Path $ws $o.File) -PathType Leaf)) { (Tr "Sequenza '{0}': il file di {1} non esiste in questo percorso: {2}") -f $t.Name, $o.Name, (Join-Path $ws ([string]$o.File)) }
     }
+    foreach ($b in @(Get-StudioBrokenOs $ws $Project.OperatingSystems)) { (Tr "Windows {0}: {1} ({2})") -f $b.Reason, $b.File, $b.Names }
 }
 # Cartelle dei driver per modello del progetto: "Produttore\Cartella", come le confronta il wizard con i profili
 function Get-StudioDriverFolders([string]$Workspace) {
@@ -581,7 +608,7 @@ function Test-StudioProject($Project) {
         if ($t.DomainJoin -and $Project.DomainJoin.Mode -eq 'None') { Add-R 'Errore' 'Dominio' "$($t.Name): join al dominio richiesto ma modalita' 'Nessuno'." }
         if ($t.Type -eq 'Capture' -and $Project.WinPE.Startup.Mode -ne 'Studio') { Add-R 'Avviso' 'Sequenze di attivita' "$($t.Name): l'acquisizione funziona solo con l'avvio 'Wizard di DeployBench'." }
     }
-    foreach ($o in @($Project.OperatingSystems)) { if ($o -and -not (Test-Path -LiteralPath (Join-Path $ws $o.File) -PathType Leaf)) { Add-R 'Errore' 'Sistema operativo' "$($o.Name): file non trovato ($($o.File))." } }
+    foreach ($b in @(Get-StudioBrokenOs $ws $Project.OperatingSystems)) { Add-R 'Errore' 'Sistema operativo' ((Tr "Windows {0}: {1} ({2})") -f $b.Reason, $b.File, $b.Names) }
     foreach ($s in @($Project.TaskSteps | Where-Object { $_ -and $_.Enabled -and $_.Type -eq 'Script' })) {
         if (-not (Test-Path (Join-Path $ws $s.Value))) { Add-R 'Avviso' 'Sequenze di attivita' "Passo '$($s.Name)': script non trovato ($($s.Value))." }
     }

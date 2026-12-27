@@ -228,6 +228,13 @@ if ($null -ne $TargetDisk) {
         return
     }
 }
+# Ignora le partizioni USB senza lettera (es. UEFI:NTFS di Rufus): OSDCloud si fermerebbe con "access path is not valid"
+& (Get-Command Start-OSDCloud).Module {
+    function script:Get-USBPartition {
+        Get-OSDPartition | Where-Object { $_.IsUSB -eq $true -and "$($_.DriveLetter)" -match '^[A-Za-z]$' }
+    }
+}
+
 $OsdReturned = $false
 # OSDCloud in alcuni errori usa "Break": senza un ciclo intorno chiuderebbe tutto lo script (prompt X:\).
 # do/while($false) lo ferma qui e si arriva al riepilogo degli errori.

@@ -449,7 +449,10 @@
                     <Button x:Name="OsImpIso" Content="Importa da ISO..."/>
                     <Button x:Name="OsImpWim" Content="Importa WIM/ESD..."/>
                     <Button x:Name="OsImpScan" Content="Leggi edizioni dai file"/>
+                    <Button x:Name="OsRemove" Content="Rimuovi" IsEnabled="False" ToolTip="Toglie tutte le edizioni del file scelto"/>
+                    <Button x:Name="OsRemoveBroken" Content="Rimuovi mancanti/danneggiati"/>
                   </StackPanel>
+                  <TextBlock x:Name="OsGridState" Style="{StaticResource PageDesc}" Margin="0,8,0,0" Foreground="{StaticResource BrError}" Visibility="Collapsed"/>
                 </StackPanel>
               </GroupBox>
               <GroupBox Header="Windows predefinito del progetto (OS 'project')">
@@ -985,6 +988,7 @@
                     <CheckBox x:Name="BuTemplate" Content="Crea il template se manca"/>
                     <CheckBox x:Name="BuWorkspace" Content="Crea il workspace se manca"/>
                     <CheckBox x:Name="BuIso" Content="Crea anche l'ISO" IsChecked="True" Visibility="Collapsed"/>
+                    <CheckBox Tag="b:Media.NoPromptIso" Content="Crea anche la seconda ISO _NoPrompt" ToolTip="Spento: viene creata solo OSDCloud.iso (meno spazio e meno tempo). La _NoPrompt serve per le VM di test."/>
                   </WrapPanel>
                   <WrapPanel>
                     <CheckBox Tag="b:Media.CleanupLanguages" Content="Togli da Media le lingue non usate (supporto piu' piccolo)"/>
