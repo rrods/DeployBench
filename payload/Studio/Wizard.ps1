@@ -1,4 +1,4 @@
-# DeployBench - wizard in WinPE: nome computer, utente, driver, app, Windows, azione finale.
+﻿# DeployBench - wizard in WinPE: nome computer, utente, driver, app, Windows, azione finale.
 # Legge le regole da Deploy.json e scrive le scelte in -OutFile (Selection.json).
 param([string]$Root, [string]$OutFile = 'X:\DeployBench\Selection.json', [switch]$Preview)
 $ErrorActionPreference = "Stop"
@@ -77,6 +77,44 @@ function Get-StaticChecks($OsdRoot, $Deploy) {
     elseif (-not @($d | Where-Object { $_.GB -ge 64 }).Count) { $r += New-Check 'FAIL' ((T "Nessun disco interno da almeno 64 GB (massimo {0} GB)") -f ($d | Measure-Object GB -Maximum).Maximum) }
     return $r
 }
+function New-UiFont([double]$Size, [string]$Style = 'Regular') {
+    New-Object System.Drawing.Font(
+        'Segoe UI',
+        [single]($Size * 96 / 72),
+        [System.Drawing.FontStyle]$Style,
+        [System.Drawing.GraphicsUnit]::Pixel
+    )
+}
+
+# Numero di colonne che permette di visualizzare i nomi delle applicazioni.
+function Get-FitColumns([int]$TextWidth, [int]$AreaWidth) {
+    for ($c = 3; $c -gt 1; $c--) {
+        if ($TextWidth + 30 -le [math]::Floor($AreaWidth / $c)) {
+            return $c
+        }
+    }
+
+    return 1
+}
+
+# Accorcia i nomi troppo lunghi senza andare a capo.
+function Get-FitText([string]$Text, [int]$Width, [scriptblock]$Measure) {
+    if ((& $Measure $Text) -le $Width) {
+        return $Text
+    }
+
+    $len = $Text.Length
+
+    while (
+        $len -gt 1 -and
+        (& $Measure ($Text.Substring(0, $len) + '...')) -gt $Width
+    ) {
+        $len--
+    }
+
+    return $Text.Substring(0, $len) + '...'
+}
+
 function New-Ctl($Type, $x, $y, $w, $h, $text) {
     $c = New-Object $Type
     $c.Location = New-Object System.Drawing.Point($x, $y)
@@ -109,9 +147,9 @@ try {
             $f = New-Object System.Windows.Forms.Form
             $f.Text = $Title; $f.Size = New-Object System.Drawing.Size(620, 420); $f.StartPosition = 'CenterScreen'
             $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.TopMost = $true
-            $f.Font = New-Object System.Drawing.Font("Segoe UI", 9.5)
+            $f.Font = (New-UiFont 9.5)
             $lb0 = New-Ctl 'System.Windows.Forms.Label' 18 14 570 24 (T "Scegli la sequenza di attivita' da eseguire su questo computer:")
-            $lb0.Font = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold); $f.Controls.Add($lb0)
+            $lb0.Font = (New-UiFont 11 'Bold'); $f.Controls.Add($lb0)
             $list = New-Ctl 'System.Windows.Forms.ListBox' 18 46 570 230 ""; $list.IntegralHeight = $false
             foreach ($t in $TsList) { [void]$list.Items.Add("$($t.Name)" + $(if ($t.Type -eq 'Capture') { "   [" + (T "acquisizione") + "]" } else { '' })) }
             $list.SelectedIndex = 0; $f.Controls.Add($list)
@@ -237,9 +275,9 @@ try {
         $cGray = [System.Drawing.Color]::FromArgb(120, 128, 140)
         $cOk = [System.Drawing.Color]::FromArgb(22, 138, 70); $cWarn = [System.Drawing.Color]::FromArgb(190, 120, 0); $cErr = [System.Drawing.Color]::FromArgb(196, 52, 52)
         $script:cAccent = [System.Drawing.Color]::FromArgb(30, 111, 208); $script:cBorder = [System.Drawing.Color]::FromArgb(225, 229, 235); $cInk = [System.Drawing.Color]::FromArgb(28, 32, 40); $cWhite = [System.Drawing.Color]::White
-        $script:fCard = New-Object System.Drawing.Font("Segoe UI", 9.5, [System.Drawing.FontStyle]::Bold)
+        $script:fCard = (New-UiFont 9.5 'Bold')
         function Set-FlatBtn($b) { $b.FlatStyle = "Flat"; $b.FlatAppearance.BorderColor = $script:cBorder; $b.FlatAppearance.BorderSize = 1; $b.BackColor = [System.Drawing.Color]::White; $b.UseVisualStyleBackColor = $false }
-        function Set-PrimaryBtn($b) { $b.FlatStyle = "Flat"; $b.FlatAppearance.BorderSize = 0; $b.BackColor = $script:cAccent; $b.ForeColor = [System.Drawing.Color]::White; $b.Font = New-Object System.Drawing.Font("Segoe UI", 9.5, [System.Drawing.FontStyle]::Bold); $b.UseVisualStyleBackColor = $false }
+        function Set-PrimaryBtn($b) { $b.FlatStyle = "Flat"; $b.FlatAppearance.BorderSize = 0; $b.BackColor = $script:cAccent; $b.ForeColor = [System.Drawing.Color]::White; $b.Font = (New-UiFont 9.5 'Bold'); $b.UseVisualStyleBackColor = $false }
 
         $wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
         $fw = [int][math]::Min(800, $wa.Width - 10)
@@ -249,7 +287,7 @@ try {
         $Form.Size = New-Object System.Drawing.Size($fw, $fh)
         $Form.StartPosition = "CenterScreen"; $Form.FormBorderStyle = "FixedDialog"
         $Form.MaximizeBox = $false; $Form.MinimizeBox = $false; $Form.TopMost = $true
-        $Form.Font = New-Object System.Drawing.Font("Segoe UI", 9.5); $Form.BackColor = $cWhite
+        $Form.Font = (New-UiFont 9.5); $Form.BackColor = $cWhite
 
         $Header = New-Object System.Windows.Forms.Panel
         $Header.Dock = "Top"; $Header.Height = 66; $Header.BackColor = $cWhite
@@ -257,10 +295,10 @@ try {
         $HLine = New-Object System.Windows.Forms.Panel; $HLine.Dock = "Bottom"; $HLine.Height = 1; $HLine.BackColor = $script:cBorder; $Header.Controls.Add($HLine)
         $HBar = New-Object System.Windows.Forms.Panel; $HBar.SetBounds(18, 16, 4, 34); $HBar.BackColor = $script:cAccent; $Header.Controls.Add($HBar)
         $TitleLbl = New-Ctl 'System.Windows.Forms.Label' 34 12 ($fw - 56) 26 $Title
-        $TitleLbl.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold); $TitleLbl.ForeColor = $cInk; $Header.Controls.Add($TitleLbl)
+        $TitleLbl.Font = (New-UiFont 13 'Bold'); $TitleLbl.ForeColor = $cInk; $Header.Controls.Add($TitleLbl)
         $osText = if ($Deploy.OS.Source -eq 'CustomWim' -and $Deploy.OS.ImageName) { "$($Deploy.OS.ImageName) $($Deploy.OS.ImageVersion)".Trim() } elseif ($Deploy.OS.Source -eq 'CustomWim') { (T "Immagine {0}, indice {1}") -f (([string]$Deploy.OS.CustomWim) -split '[\\/]')[-1], $Deploy.OS.ImageIndex } elseif ($Deploy.OS.Source -eq 'Url') { (T "Immagine da URL, indice {0}") -f $Deploy.OS.ImageIndex } else { "$($Deploy.OS.Name) $($Deploy.OS.Edition) $($Deploy.OS.Language)" }
         $Ver = New-Ctl 'System.Windows.Forms.Label' 35 42 ($fw - 40) 20 ("$osText   |   " + ((T "{0} app   |   {1} pacchetti driver") -f $Catalog.Count, ($Options.Count - 1)) + $(if ($Deploy.Created) { "   |   " + ((T "chiavetta del {0} (DeployBench {1})") -f ([string]$Deploy.Created -replace 'T', ' ' -replace ':\d\d$', ''), $Deploy.Studio) } else { '' }))
-        $Ver.ForeColor = $cGray; $Ver.Font = New-Object System.Drawing.Font("Segoe UI", 8.5); $Header.Controls.Add($Ver)
+        $Ver.ForeColor = $cGray; $Ver.Font = (New-UiFont 8.5); $Header.Controls.Add($Ver)
 
         $Bottom = New-Object System.Windows.Forms.Panel; $Bottom.Dock = "Bottom"; $Bottom.Height = 54; $Bottom.BackColor = $cWhite; $Form.Controls.Add($Bottom)
         $BLine = New-Object System.Windows.Forms.Panel; $BLine.Dock = "Top"; $BLine.Height = 1; $BLine.BackColor = $script:cBorder; $Bottom.Controls.Add($BLine)
@@ -281,7 +319,7 @@ try {
         if ($Brand -and $Shown -notmatch ('^\s*' + [regex]::Escape($Brand))) { $Shown = "$($Dev.Manufacturer) $Shown" }
         if ($Dev.HardwareId) { $Shown = "$Shown  (ID $($Dev.HardwareId))" }
         $PCLabel = New-Ctl 'System.Windows.Forms.Label' 15 46 $Half 22 $Shown
-        $PCLabel.Font = New-Object System.Drawing.Font("Segoe UI", 9.5, [System.Drawing.FontStyle]::Bold); $PCLabel.AutoEllipsis = $true; $PCCard.Controls.Add($PCLabel)
+        $PCLabel.Font = (New-UiFont 9.5 'Bold'); $PCLabel.AutoEllipsis = $true; $PCCard.Controls.Add($PCLabel)
         Add-Field $PCCard (30 + $Half) 24 $Half (T "Nome computer (max 15 caratteri):")
         $PCBox = New-Ctl 'System.Windows.Forms.TextBox' (30 + $Half) 44 $Half 25 $DefaultPC
         $PCBox.MaxLength = 15; $PCBox.CharacterCasing = "Upper"; $PCBox.Enabled = [bool]$Wz.AskComputerName
@@ -396,12 +434,12 @@ try {
             $rows = New-Object System.Collections.ArrayList
             $busy = @{ On = $false }
             foreach ($a in $Apps) {
-                $cb = New-Object System.Windows.Forms.CheckBox; $cb.AutoEllipsis = $true; $cb.Height = 26
+                $cb = New-Object System.Windows.Forms.CheckBox; $cb.UseMnemonic = $false; $cb.Height = 26
                 $cb.Text = if ($a.Present) { [string]$a.Name } else { "$($a.Name) " + (T "(manca)") }
                 $cb.Enabled = [bool]$a.Present; $cb.Checked = [bool]$a.Present -and (Test-WzOn ([string]$a.Id))
                 $list.Controls.Add($cb)
                 $sz = New-Object System.Windows.Forms.Label; $sz.TextAlign = 'MiddleRight'; $sz.ForeColor = $cGray; $sz.Text = $(if ([double]$a.SizeMB -gt 0) { Format-WzSize ([double]$a.SizeMB) } else { '' }); $list.Controls.Add($sz)
-                [void]$rows.Add([pscustomobject]@{ App = $a; Cb = $cb; Sz = $sz; Ix = $rows.Count })
+                [void]$rows.Add([pscustomobject]@{ App = $a; Cb = $cb; Sz = $sz; Ix = $rows.Count; Label = $cb.Text })
             }
             $updCount = {
                 $on = @($rows | Where-Object { $_.Cb.Checked }); $mb = 0.0; foreach ($r in $on) { $mb += [double]$r.App.SizeMB }
@@ -427,7 +465,7 @@ try {
                     $show = (-not $q) -or ([string]$r.App.Name).IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -ge 0
                     $r.Cb.Visible = $show; $r.Sz.Visible = $show
                     if (-not $show) { continue }
-                    $r.Cb.SetBounds(12, $y, $nameW, 26); $r.Sz.SetBounds($nameW + 14, $y, 70, 26)
+                    $r.Cb.Text = Get-FitText $r.Label ($nameW - 24) { param($s) [System.Windows.Forms.TextRenderer]::MeasureText([string]$s, $dlg.Font).Width }; $r.Cb.SetBounds(12, $y, $nameW, 26); $r.Sz.SetBounds($nameW + 14, $y, 70, 26)
                     $y += 32
                 }
                 $list.ResumeLayout()
@@ -449,8 +487,36 @@ try {
         if ($Wz.AskApps -and $Catalog.Count -gt 0) {
             # Molte app: elenco a scorrimento di altezza fissa (max 6 righe) con ricerca, cosi' la finestra resta
             # ordinata anche con 30-50 app e il disco/le verifiche restano visibili senza scorrere tutta la pagina
-            $Cols = 3; $MaxRows = 6
-            $ColW = [int](($CW - 30 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth) / $Cols)
+            $MaxRows = 6
+
+            $AreaW = $CW - 30 - [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+
+            $measure = {
+                param($s)
+                [System.Windows.Forms.TextRenderer]::MeasureText(
+                    [string]$s,
+                    $Form.Font
+                ).Width
+            }
+
+            $longest = 0
+
+            foreach ($a in $Loose) {
+                $label = if ($a.Present) {
+                    [string]$a.Name
+                }
+                else {
+                    "$($a.Name) " + (T "(manca)")
+                }
+
+                $longest = [math]::Max(
+                    $longest,
+                    (& $measure $label)
+                )
+            }
+
+            $Cols = Get-FitColumns $longest $AreaW
+            $ColW = [int][math]::Floor($AreaW / $Cols)
             $rows = [int][math]::Ceiling($Loose.Count / [double]$Cols)
             $ListH = if ($Loose.Count) { 26 * [math]::Max(1, [math]::Min($rows, $MaxRows)) + 4 } else { 0 }
             $GroupH = 34 * $GroupNames.Count
@@ -481,8 +547,8 @@ try {
                 for ($i = 0; $i -lt $Loose.Count; $i++) {
                     $a = $Loose[$i]
                     $txt = if ($a.Present) { $a.Name } else { "$($a.Name) " + (T "(manca)") }
-                    $cb = New-Ctl 'System.Windows.Forms.CheckBox' ($ColW * ($i % $Cols)) (26 * [int][math]::Floor($i / $Cols)) ($ColW - 6) 24 $txt
-                    $cb.AutoEllipsis = $true; $AppTip.SetToolTip($cb, $txt)
+                    $cb = New-Ctl 'System.Windows.Forms.CheckBox' ($ColW * ($i % $Cols)) (26 * [int][math]::Floor($i / $Cols)) ($ColW - 6) 24 (Get-FitText $txt ($ColW - 30) $measure)
+                    $cb.UseMnemonic = $false; $AppTip.SetToolTip($cb, $txt)
                     $cb.Tag = $a; $cb.Enabled = [bool]$a.Present; $cb.Checked = ([bool]$a.Present -and [bool]$a.Default)
                     $AppPanel.Controls.Add($cb); $Checks += $cb; $Wzs.ById[[string]$a.Id] = $cb
                 }
@@ -492,7 +558,7 @@ try {
                     $q = $AppFind.Text.Trim(); $n = 0
                     $AppPanel.SuspendLayout(); $AppPanel.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
                     foreach ($cb in $Checks) {
-                        $show = (-not $q) -or ($cb.Text.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+                        $show = (-not $q) -or (([string]$cb.Tag.Name).IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -ge 0)
                         $cb.Visible = $show
                         if ($show) { $cb.Location = New-Object System.Drawing.Point(($ColW * ($n % $Cols)), (26 * [int][math]::Floor($n / $Cols))); $n++ }
                     }
@@ -563,7 +629,7 @@ try {
             }
             if (@($lines | Where-Object { $_.Level -eq 'FAIL' }).Count) { $fail = $true }
             $ChkCard.SuspendLayout(); $ChkCard.Controls.Clear()
-            $yy = 24; $bold = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)
+            $yy = 24; $bold = (New-UiFont 9 'Bold')
             foreach ($l in $lines) {
                 $col = switch ($l.Level) { 'OK' { $cOk } 'WARN' { $cWarn } default { $cErr } }
                 $tag = switch ($l.Level) { 'OK' { "OK" } 'WARN' { T "Attenzione" } default { T "Errore" } }
@@ -579,7 +645,7 @@ try {
         }
         if ($AllBtn -and ($Checks.Count -or $GroupNames.Count)) {
             # con la ricerca: solo le app trovate (e i gruppi restano come sono)
-            $SetAll = { param([bool]$On) $State.Busy = $true; $q = if ($AppFind) { $AppFind.Text.Trim() } else { '' }; foreach ($cb in $Checks) { if ($q -and $cb.Text.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }; $cb.Checked = ($On -and $cb.Enabled) }
+            $SetAll = { param([bool]$On) $State.Busy = $true; $q = if ($AppFind) { $AppFind.Text.Trim() } else { '' }; foreach ($cb in $Checks) { if ($q -and ([string]$cb.Tag.Name).IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }; $cb.Checked = ($On -and $cb.Enabled) }
                 if (-not $q) { foreach ($a in @($Catalog | Where-Object { ([string]$_.Group).Trim() -and $_.Present })) { Set-WzOn ([string]$a.Id) $On } }; Update-WzGroups; $State.Busy = $false; & $Refresh }
             $AllBtn.Add_Click({ & $SetAll $true }); $NoneBtn.Add_Click({ & $SetAll $false })
             foreach ($cb in $Checks) { $cb.Add_CheckedChanged({ if (-not $State.Busy) { & $Refresh } }) }

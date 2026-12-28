@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 # DeployBench
 
@@ -87,3 +87,23 @@ spare PC or a VM first.
 
 DeployBench is an independent project. It does not include OSD, Windows ADK, MDT or Windows files, and is not
 affiliated with or endorsed by Microsoft or the OSDCloud authors. Product names are trademarks of their owners.
+
+<!-- EASY-SETUP-START -->
+## Easy Setup
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/rrods/DeployBench.git
+cd DeployBench
+
+```
+
+### 2. Install DeployBench
+
+```powershell
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Studio.ps1
+```
+
+<!-- EASY-SETUP-END -->
