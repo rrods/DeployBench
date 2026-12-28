@@ -48,7 +48,7 @@ jobs:
           # gh writes to stderr when the release does not exist yet: that must not stop the step
           $ErrorActionPreference = 'Continue'
           $tag = $env:GITHUB_REF_NAME
-          $files = "dist\DeployBench-$env:VERSION.zip", 'dist\IdentificaPC.exe'
+          $files = @('dist\IdentificaPC.exe')
           $notes = ".github\release-notes\$tag.md"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
