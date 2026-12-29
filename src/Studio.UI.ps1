@@ -952,14 +952,105 @@ $UI.MnuE2E.Add_Click({
         Write-Activity "Avviato: $s"
     }
 })
+# ---------------------------------------------------------------- Export / import per un altro PC
+function New-StudioDialog([string]$Title, [string]$Body) {
+    $x = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="560" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+  <StackPanel Margin="16">$Body
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+      <Button x:Name="Ok" Content="OK" MinWidth="90" IsDefault="True" Margin="0,0,8,0"/><Button x:Name="Cancel" MinWidth="90" IsCancel="True"/>
+    </StackPanel>
+  </StackPanel>
+</Window>
+"@
+    $d = [Windows.Markup.XamlReader]::Parse($x)
+    $d.Owner = $Win; $d.Title = (Tr $Title); $d.FindName('Cancel').Content = (Tr 'Annulla')
+    Set-StudioDialogStyle $d $d.FindName('Ok')
+    $d
+}
+function Format-StudioSize([long]$Bytes) { if ($Bytes -ge 1GB) { '{0:N1} GB' -f ($Bytes / 1GB) } else { '{0:N1} MB' -f ($Bytes / 1MB) } }
+# Ritorna @{ Exclude = percorsi tolti } oppure $null se annullato
+function Show-ExportSelector($Project) {
+    $d = New-StudioDialog 'Cosa includere nel pacchetto' '<TextBlock x:Name="Info" TextWrapping="Wrap" Margin="0,0,0,8"/><ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="List"/></ScrollViewer>'
+    $d.FindName('Info').Text = (Tr 'Togli la spunta da cio'' che NON vuoi esportare. studio.json e'' sempre incluso.')
+    $list = $d.FindName('List'); $boxes = New-Object System.Collections.ArrayList
+    $add = {
+        param($Rel, $Label, $Indent, $Path)
+        $c = New-Object System.Windows.Controls.CheckBox
+        $size = if ($Path) { '  (' + (Format-StudioSize ([long](Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum)) + ')' } else { '' }
+        $c.Content = ("$Label$size" -replace '_', '__'); $c.Tag = $Rel; $c.IsChecked = $true; $c.Margin = New-Object System.Windows.Thickness($Indent, 2, 0, 2)
+        [void]$list.Children.Add($c); [void]$boxes.Add($c); $c
+    }
+    $labels = @{ Config = "Configurazione e script"; Automate = "Automazioni"; Apps = "App"; Drivers = "Driver"; OS = "Sistemi operativi"; DriverPacks = "Pacchetti driver dei produttori"; PowerShell = "Moduli PowerShell"; Tools = "Strumenti (USMT)"; ODT = "Office Deployment Tool" }
+    foreach ($n in $script:StudioPackageDirs) {
+        $path = Join-Path $Project.Workspace $n
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        $parent = & $add $n "$(Tr $labels[$n]) [$n]" 0 $path
+        if ($n -notin 'Config', 'Apps', 'Drivers', 'OS', 'DriverPacks') { continue }
+        $kids = @(Get-ChildItem -LiteralPath $path -Force | ForEach-Object { & $add "$n\$($_.Name)" $_.Name 22 $_.FullName })
+        $parent.Tag = [string]$n; $parent.DataContext = $kids
+        $parent.Add_Click({ param($s, $e) foreach ($k in $s.DataContext) { $k.IsChecked = $s.IsChecked; $k.IsEnabled = [bool]$s.IsChecked } })
+    }
+    [void](& $add 'Import' (Tr 'File esterni al workspace (wallpaper, script, ISO...)') 0 $null)
+    $d.FindName('Ok').Add_Click({ $d.DialogResult = $true })
+    if (-not $d.ShowDialog()) { return $null }
+    @{ Exclude = @($boxes | Where-Object { -not $_.IsChecked } | ForEach-Object { [string]$_.Tag }) }
+}
+# Scelta di unita' e cartella di destinazione; ritorna il percorso o $null
+function Show-ImportTarget([string]$ZipPath) {
+    $d = New-StudioDialog 'Dove importare il progetto' '<TextBlock x:Name="Need" Margin="0,0,0,8"/><TextBlock x:Name="L1"/><ComboBox x:Name="Drive" Margin="0,2,0,8"/><TextBlock x:Name="L2"/><DockPanel Margin="0,2,0,0"><Button x:Name="Browse" Content="..." DockPanel.Dock="Right" Margin="6,0,0,0"/><TextBox x:Name="Dir"/></DockPanel>'
+    $need = Get-StudioPackageSize $ZipPath
+    $d.FindName('Need').Text = ((Tr 'Spazio richiesto: {0}') -f (Format-StudioSize $need))
+    $d.FindName('L1').Text = (Tr "Unita'"); $d.FindName('L2').Text = (Tr 'Cartella del progetto')
+    $combo = $d.FindName('Drive'); $box = $d.FindName('Dir')
+    $name = [IO.Path]::GetFileNameWithoutExtension($ZipPath)
+    $drives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and "$($_.DriveType)" -in 'Fixed', 'Removable', 'Network' })
+    foreach ($v in $drives) { [void]$combo.Items.Add(('{0}  {1}  -  {2} {3}' -f $v.Name, $v.VolumeLabel, (Format-StudioSize $v.AvailableFreeSpace), (Tr 'liberi'))) }
+    $combo.Add_SelectionChanged({ if ($combo.SelectedIndex -ge 0) { $box.Text = Join-Path $drives[$combo.SelectedIndex].Name "DeployBench\$name" } })
+    # preseleziona l'unita' con piu' spazio
+    $best = $drives | Sort-Object AvailableFreeSpace -Descending | Select-Object -First 1
+    $combo.SelectedIndex = [array]::IndexOf($drives, $best)
+    $d.FindName('Browse').Add_Click({ $f = Select-Folder 'Cartella in cui creare il progetto'; if ($f) { $box.Text = Join-Path $f $name } })
+    $d.FindName('Ok').Add_Click({ if ($box.Text.Trim() -match '^([A-Za-z]:\\|\\\\).+') { $d.DialogResult = $true } else { Show-Msg (Tr 'Scrivi un percorso completo, ad es. D:\DeployBench\Progetto.') 'Warning' | Out-Null } })
+    if (-not $d.ShowDialog()) { return $null }
+    $box.Text.Trim()
+}
+# Esegue $Work mostrando l'avanzamento; $Work riceve lo scriptblock da passare a -Progress
+function Invoke-StudioWithProgress([string]$Title, [scriptblock]$Work) {
+    $pgWin = New-StudioDialog $Title '<ProgressBar x:Name="Bar" Height="18" Maximum="100"/><TextBlock x:Name="Text" Margin="0,8,0,0"/>'
+    $pgWin.FindName('Ok').Visibility = 'Collapsed'
+    $pgState = @{ Cancel = $false; Busy = $true; Clock = [Diagnostics.Stopwatch]::StartNew(); Last = -1000 }
+    $pgBar = $pgWin.FindName('Bar'); $pgText = $pgWin.FindName('Text')
+    $pgWin.FindName('Cancel').Add_Click({ $pgState.Cancel = $true })
+    $pgWin.Add_Closing({ param($s, $e) if ($pgState.Busy) { $pgState.Cancel = $true; $e.Cancel = $true } })
+    $onClose = [System.ComponentModel.CancelEventHandler] { param($s, $e) if ($pgState.Busy) { $pgState.Cancel = $true; $e.Cancel = $true } }
+    $report = {
+        param([long]$Done, [long]$Total)
+        if ($pgState.Clock.ElapsedMilliseconds - $pgState.Last -lt 200) { return }
+        $pgState.Last = $pgState.Clock.ElapsedMilliseconds
+        $pgBar.Value = if ($Total) { 100 * $Done / $Total } else { 0 }
+        $speed = $Done / [Math]::Max($pgState.Clock.Elapsed.TotalSeconds, 1)
+        $left = [TimeSpan]::FromSeconds(($Total - $Done) / [Math]::Max($speed, 1))
+        $pgText.Text = '{0} / {1}  -  {2}/s  -  {3} {4}:{5:00}' -f (Format-StudioSize $Done), (Format-StudioSize $Total), (Format-StudioSize ([long]$speed)), (Tr 'restano circa'), [int][Math]::Floor($left.TotalHours), $left.Minutes
+        # lascia ridisegnare la finestra e ricevere i clic
+        $pgWin.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::Background)
+        if ($pgState.Cancel) { throw (Tr 'Operazione annullata.') }
+    }
+    $Win.IsEnabled = $false; $Win.Add_Closing($onClose); $pgWin.Show()
+    try { & $Work $report }
+    finally { $pgState.Busy = $false; $Win.Remove_Closing($onClose); $Win.IsEnabled = $true; $pgWin.Close() }
+}
 $UI.MnuExportPkg.Add_Click({
     if (-not $script:Project) { return }
     Invoke-Safe {
         Export-Bindings
-        $full = Confirm-Msg "Includere anche il contenuto (Apps, Drivers, OS, DriverPacks, PowerShell)?`n`nSi' = pacchetto completo (puo' essere di molti GB)`nNo = solo configurazione e script (piccolo; il contenuto si reimporta, ad es. dalla chiavetta)"
+        $sel = Show-ExportSelector $script:Project
+        if (-not $sel) { return }
         $d = New-Object Microsoft.Win32.SaveFileDialog; $d.Filter = 'Progetto DeployBench|*.zip'; $d.FileName = "$($script:Project.Name -replace '[\\/:*?""<>|]', '_').zip"
         if (-not $d.ShowDialog($Win)) { return }
-        $ext = @(Export-StudioPackage $script:Project $d.FileName -WithContent:$full)
+        $zipOut = $d.FileName
+        $ext = @(Invoke-StudioWithProgress 'Esportazione in corso' { param($report) Export-StudioPackage $script:Project $zipOut -WithContent -Exclude $sel.Exclude -Progress $report })
         Write-Activity "Progetto esportato: $($d.FileName)"
         $msg = "Progetto esportato in $($d.FileName)."
         if ($ext.Count) { $msg += "`n`nFile esterni al workspace inclusi nel pacchetto (cartella Import):`n" + ($ext -join "`n") }
@@ -970,12 +1061,11 @@ $UI.MnuImportPkg.Add_Click({
     Invoke-Safe {
         $zip = Select-File 'Progetto DeployBench|*.zip'
         if (-not $zip) { return }
-        $text = Read-Input "Nome del progetto su questo PC: verra' creato in $($script:ProjectsRoot)\<nome>.`nPer un'altra posizione scrivi il percorso completo." ([IO.Path]::GetFileNameWithoutExtension($zip))
-        $dir = Resolve-StudioProjectDir $text
+        $dir = Show-ImportTarget $zip
         if (-not $dir) { return }
         if ((Test-Path $dir) -and (Get-ChildItem $dir -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) { Show-Msg "La cartella $dir esiste gia' e non e' vuota: scegli un altro nome." 'Warning' | Out-Null; return }
         if (-not (Save-BeforeSwitch)) { return }
-        $p = Import-StudioPackage $zip $dir
+        $p = Invoke-StudioWithProgress 'Importazione in corso' { param($report) Import-StudioPackage $zip $dir -Progress $report }
         Open-Project $p; [void](Save-Project -Quiet); Show-Page 'PgOverview'
         $miss = @(Get-StudioMissingPaths $p)
         if ($miss.Count) { Show-Msg ("Progetto importato. Alcuni file indicati non esistono su questo PC:`n`n" + (($miss | ForEach-Object { "$($_.Campo): $($_.Percorso)" }) -join "`n") + "`n`nCorreggili nelle pagine relative (anche Panoramica > Verifica).") 'Warning' | Out-Null }

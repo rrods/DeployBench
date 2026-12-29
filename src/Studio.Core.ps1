@@ -1,7 +1,7 @@
 ﻿# DeployBench - Core: modello del progetto, percorsi, prerequisiti.
 # Un "progetto" e' un workspace OSDCloud con dentro studio.json (come una deployment share MDT).
 
-$script:StudioVersion = '0.8.12'
+$script:StudioVersion = '0.8.13'
 # Versione del modulo OSD con cui questa versione di DeployBench e' stata provata: installata da 'Installa' in Prerequisiti
 $script:StudioOsdTested = '26.11.26.1'
 $script:StudioRoot    = Split-Path -Parent $PSScriptRoot
@@ -361,46 +361,137 @@ function Export-StudioProject($Project) {
     [IO.File]::WriteAllText((Get-StudioProjectFile $Project.Workspace), $json, (New-Object Text.UTF8Encoding($false)))
 }
 
-# Pacchetto portabile: studio.json + Config + Automate (+ opzionalmente tutto il contenuto) in uno .zip
-function Export-StudioPackage($Project, [string]$ZipPath, [switch]$WithContent) {
+# Cartelle del workspace che possono finire nel pacchetto
+$script:StudioPackageDirs = @('Config', 'Automate', 'Apps', 'Drivers', 'OS', 'DriverPacks', 'PowerShell', 'Tools', 'ODT')
+function Test-StudioExcluded([string]$Rel, [string[]]$Exclude) {
+    $r = $Rel -replace '\\', '/'
+    foreach ($e in @($Exclude | Where-Object { $_ })) {
+        $x = ($e -replace '\\', '/').TrimEnd('/')
+        if ($r -eq $x -or $r.StartsWith("$x/", [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    $false
+}
+# Copia a blocchi: chiama $Progress (byte fatti, byte totali), che per annullare lancia un errore
+function Copy-StudioStream($In, $Out, [hashtable]$State, [scriptblock]$Progress) {
+    $buf = New-Object byte[] (4MB)
+    while (($n = $In.Read($buf, 0, $buf.Length)) -gt 0) {
+        $Out.Write($buf, 0, $n); $State.Done += $n
+        if ($Progress) { & $Progress $State.Done $State.Total }
+    }
+}
+# Pacchetto portabile: studio.json + Config + Automate (+ opzionalmente tutto il contenuto) in uno .zip.
+# -Exclude: percorsi relativi al workspace da lasciare fuori (es. 'OS', 'Apps\Office'); 'Import' = file esterni.
+# Scrive direttamente nello zip: nessuna copia temporanea in %TEMP% (C:).
+function Export-StudioPackage($Project, [string]$ZipPath, [switch]$WithContent, [string[]]$Exclude = @(), [scriptblock]$Progress) {
     Export-StudioProject $Project
-    $ws = $Project.Workspace
-    $tmp = Join-Path $env:TEMP ("studio-pkg-" + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Force $tmp | Out-Null
-    try {
-        Copy-Item (Get-StudioProjectFile $ws) $tmp
-        $dirs = @('Config', 'Automate'); if ($WithContent) { $dirs += @('Apps', 'Drivers', 'OS', 'DriverPacks', 'PowerShell') }
-        foreach ($d in $dirs) { if (Test-Path "$ws\$d") { Copy-Item "$ws\$d" $tmp -Recurse -Force } }
-        # File esterni al workspace citati nel progetto: copiati in Import\ e riferiti in modo relativo
-        $copy = ConvertTo-StudioHashtable (Get-Content (Get-StudioProjectFile $ws) -Raw -Encoding UTF8 | ConvertFrom-Json)
-        $copy.Workspace = $tmp
-        $ext = @()
+    $ws = (Get-Item -LiteralPath $Project.Workspace).FullName.TrimEnd('\', '/')
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $copy = ConvertTo-StudioHashtable (Get-Content -LiteralPath (Get-StudioProjectFile $ws) -Raw -Encoding UTF8 | ConvertFrom-Json)
+    $ext = @(); $external = [ordered]@{}
+    if (-not (Test-StudioExcluded 'Import' $Exclude)) {
         foreach ($f in $script:StudioPathFields | Where-Object { $_ -notmatch '\[\]' }) {
             $v = Get-StudioValue $copy $f
             $new = @(@($v) | ForEach-Object {
                 $s = [string]$_
-                if ($s -and $s -notmatch '^\.[\\/]' -and $s -notmatch '^https?://' -and (Test-Path $s -PathType Leaf)) {
-                    New-Item -ItemType Directory -Force "$tmp\Import" | Out-Null; Copy-Item $s "$tmp\Import\" -Force; $ext += $s; '.\Import\' + (Split-Path $s -Leaf)
+                if ($s -and $s -notmatch '^\.[\\/]' -and $s -notmatch '^https?://' -and (Test-Path -LiteralPath $s -PathType Leaf)) {
+                    $leaf = Split-Path $s -Leaf; $external["Import/$leaf"] = (Get-Item -LiteralPath $s).FullName; $ext += $s; ".\Import\$leaf"
                 } else { $s }
             })
             if ($v -is [array] -or $v -is [System.Collections.IList]) { Set-StudioValue $copy $f $new } elseif ($null -ne $v) { Set-StudioValue $copy $f $new[0] }
         }
-        $copy.Workspace = ''
-        [IO.File]::WriteAllText((Join-Path $tmp 'studio.json'), ($copy | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding($false)))
-        if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        [IO.Compression.ZipFile]::CreateFromDirectory($tmp, $ZipPath)
-        $ext
-    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    $copy.Workspace = ''
+    $part = "$ZipPath.part"
+    $files = [ordered]@{}; $empty = @()
+    $dirs = @('Config', 'Automate'); if ($WithContent) { $dirs = $script:StudioPackageDirs }
+    $skip = @($ZipPath, $part) | ForEach-Object { [IO.Path]::GetFileName($_) }
+    foreach ($d in $dirs) {
+        $root = Join-Path $ws $d
+        if ((Test-StudioExcluded $d $Exclude) -or -not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($i in @(Get-ChildItem -LiteralPath $root -Recurse -Force)) {
+            $rel = $i.FullName.Substring($ws.Length + 1) -replace '\\', '/'
+            if ((Test-StudioExcluded $rel $Exclude) -or $skip -contains $i.Name) { continue }
+            if ($i.PSIsContainer) { if (-not (Get-ChildItem -LiteralPath $i.FullName -Force | Select-Object -First 1)) { $empty += "$rel/" } }
+            else { $files[$rel] = $i.FullName }
+        }
+    }
+    foreach ($k in $external.Keys) { $files[$k] = $external[$k] }
+    $state = @{ Done = [long]0; Total = [long]0 }
+    foreach ($f in $files.Values) { $state.Total += (Get-Item -LiteralPath $f -Force).Length }
+    # file gia' compressi: ricomprimerli costa tempo e non riduce quasi nulla
+    $packed = '\.(wim|esd|swm|iso|zip|cab|7z|msi|msu|msix|exe)$'
+    $rootZip = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($ZipPath))
+    if ($rootZip -match '^[A-Za-z]:') {
+        $need = [long]0; foreach ($f in $files.Values) { if ($f -match $packed) { $need += (Get-Item -LiteralPath $f -Force).Length } }
+        $free = (New-Object IO.DriveInfo($rootZip)).AvailableFreeSpace
+        if ($need -gt $free) { throw ('Spazio insufficiente su {0}: servono almeno {1:N0} GB, liberi {2:N0} GB' -f $rootZip, ($need / 1GB), ($free / 1GB)) }
+    }
+    if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }
+    $zip = [IO.Compression.ZipFile]::Open($part, 'Create')
+    $ok = $false
+    try {
+        $w = New-Object IO.StreamWriter($zip.CreateEntry('studio.json').Open(), (New-Object Text.UTF8Encoding($false)))
+        try { $w.Write(($copy | ConvertTo-Json -Depth 12)) } finally { $w.Dispose() }
+        foreach ($e in $empty) { [void]$zip.CreateEntry($e) }
+        foreach ($k in $files.Keys) {
+            $level = [IO.Compression.CompressionLevel]::Fastest
+            if ($files[$k] -match $packed) { $level = [IO.Compression.CompressionLevel]::NoCompression }
+            $entry = $zip.CreateEntry($k, $level)
+            $t = (Get-Item -LiteralPath $files[$k] -Force).LastWriteTime
+            if ($t.Year -ge 1980 -and $t.Year -le 2107) { $entry.LastWriteTime = [DateTimeOffset]$t }
+            $in = [IO.File]::OpenRead($files[$k])
+            try { $out = $entry.Open(); try { Copy-StudioStream $in $out $state $Progress } finally { $out.Dispose() } } finally { $in.Dispose() }
+        }
+        $ok = $true
+    } finally {
+        $zip.Dispose()
+        if (-not $ok) { Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue }
+    }
+    Move-Item -LiteralPath $part -Destination $ZipPath -Force
+    $ext
 }
-function Import-StudioPackage([string]$ZipPath, [string]$Workspace) {
+# Spazio che il pacchetto occupa una volta estratto (byte)
+function Get-StudioPackageSize([string]$ZipPath) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $z = [IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try { [long]($z.Entries | Measure-Object Length -Sum).Sum } finally { $z.Dispose() }
+}
+function Import-StudioPackage([string]$ZipPath, [string]$Workspace, [scriptblock]$Progress) {
     if ((Test-Path (Get-StudioProjectFile $Workspace))) { throw "In $Workspace esiste gia' un progetto." }
+    # il controllo dello spazio vale per le unita' con lettera: DriveInfo non accetta percorsi di rete (\\server\...)
+    $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Workspace))
+    if ($root -match '^[A-Za-z]:') {
+        $drive = New-Object IO.DriveInfo($root)
+        if ($drive.IsReady -and (Get-StudioPackageSize $ZipPath) -gt $drive.AvailableFreeSpace) { throw "Spazio insufficiente su $($drive.Name)" }
+    }
     New-Item -ItemType Directory -Force $Workspace | Out-Null
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $Workspace)
+    $base = [IO.Path]::GetFullPath($Workspace).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $z = [IO.Compression.ZipFile]::OpenRead($ZipPath)
+    $made = New-Object System.Collections.ArrayList; $ok = $false
+    try {
+        $state = @{ Done = [long]0; Total = [long]($z.Entries | Measure-Object Length -Sum).Sum }
+        foreach ($e in $z.Entries) {
+            $to = [IO.Path]::GetFullPath([IO.Path]::Combine($base, $e.FullName))
+            if (-not $to.StartsWith($base, [StringComparison]::OrdinalIgnoreCase)) { throw "Percorso non valido nello zip: $($e.FullName)" }
+            if ($e.FullName -match '[\\/]$') { [void][IO.Directory]::CreateDirectory($to); continue }
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
+            $in = $e.Open()
+            try {
+                $out = New-Object IO.FileStream($to, [IO.FileMode]::CreateNew)
+                [void]$made.Add($to)
+                try { Copy-StudioStream $in $out $state $Progress } finally { $out.Dispose() }
+            } finally { $in.Dispose() }
+        }
+        $ok = $true
+    } finally {
+        $z.Dispose()
+        # annullato o fallito: toglie solo i file creati da questo import
+        if (-not $ok) { foreach ($f in $made) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue } }
+    }
     Import-StudioProject $Workspace
 }
-
 # Script di una fase nell'ordine in cui girano: l'ordine dell'elenco. I progetti fatti con la 0.7.2 avevano numeri
 # scritti a mano (ScriptSeq): finche' la fase non viene riordinata con Su/Giu', i numerati restano davanti.
 function Get-StudioScriptList($Project, [string]$Phase) {

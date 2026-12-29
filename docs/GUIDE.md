@@ -129,11 +129,10 @@ The project is the `studio.json` file in the workspace folder; paths inside the 
 (`.\Config\...`).
 
 - Copy the whole workspace folder and open it with **File > Open project**; or
-- **File > Export project for another PC (.zip)**: settings and scripts only (small), or also Apps/Drivers/OS. Files
-  used by the project but outside the workspace (wallpaper, scripts, ISO...) are included in the `Import` folder.
-- **File > Import project from .zip** on the other PC: it asks for the folder of the new workspace and reports the
-  missing files (also in **Overview > Validate project**).
-
+- **File > Export project for another PC (.zip)**: untick what you do not want in the package (whole folders or single
+  apps, drivers and OS images). Files used by the project but outside the workspace go in the `Import` folder.
+- **File > Import project from .zip** on the other PC: choose the drive and folder of the new workspace (the required
+  and free space are shown). Missing files are reported (also in **Overview > Validate project**).
 ### Project backups
 
 Every time you save (at most once every 15 minutes) DeployBench copies the project settings and scripts to
