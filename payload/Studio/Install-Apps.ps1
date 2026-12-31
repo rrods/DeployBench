@@ -837,13 +837,8 @@ try {
             }
             $copied = Copy-AppFiles $a
             if ($Failed -like (((T "Copia {0}") -f $a.Name) + '*')) { if ($copied) { Remove-Item (Join-Path $Apps $a.Folder) -Recurse -Force -ErrorAction SilentlyContinue }; Add-Overall (Get-AppWeight $a); continue }
-            # Installer da eseguire: campo Check (percorso relativo ad Apps, es. 'Bcu\bcu-setup.exe').
-            # Check vuoto o senza file corrispondente: cerca un installer nella cartella dell'app (Apps\<Folder>),
-            # altrimenti Start-Process apre la cartella in Explorer e l'app risulta installata senza installare nulla
-            $chk = ([string]$a.Check).Trim(); if (-not $chk) { $chk = [string]$a.Folder }
-            $File = Get-Item -LiteralPath (Join-Path $Apps $chk) -ErrorAction SilentlyContinue | Where-Object { $_ -isnot [System.IO.DirectoryInfo] } | Select-Object -First 1
-            if (-not $File) { $File = Get-ChildItem (Join-Path $Apps $chk) -ErrorAction SilentlyContinue | Where-Object { $_ -isnot [System.IO.DirectoryInfo] -and $_.Extension -in '.exe', '.msi', '.ps1' } | Select-Object -First 1 }
-            if (-not $File) { $File = Get-ChildItem (Join-Path $Apps ([string]$a.Folder)) -Recurse -ErrorAction SilentlyContinue | Where-Object { $_ -isnot [System.IO.DirectoryInfo] -and $_.Extension -in '.exe', '.msi', '.ps1' } | Sort-Object @{ Expression = { if ($_.BaseName -match 'setup|install') { 0 } else { 1 } } }, @{ Expression = 'Length'; Descending = $true } | Select-Object -First 1 }
+            $File = Get-Item -LiteralPath (Join-Path $Apps $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $File) { $File = Get-ChildItem (Join-Path $Apps $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1 }
             $FP   = if ($File) { $File.FullName } else { "" }
             $WD   = if ($File) { $File.DirectoryName } else { "" }
             $T    = if ($a.TimeoutMin) { [int]$a.TimeoutMin } elseif ($a.Type -eq 'office') { 90 } else { 30 }
