@@ -70,7 +70,79 @@ $FinishErrors = New-Object System.Collections.ArrayList   # scritti in Finish.do
 function Add-FinishError([string]$Msg) { Write-Host "ERROR: $Msg"; [void]$script:FinishErrors.Add($Msg) }
 function Copy-LogsToUsb { if ($script:Root -and (Get-Command Test-StudioRootWriteAllowed -ErrorAction SilentlyContinue) -and (Test-StudioRootWriteAllowed $script:Root $script:Deploy) -and ((-not (Get-Command Test-StudioWritable -ErrorAction SilentlyContinue)) -or (Test-StudioWritable $script:Root))) { try { $d = Join-Path $script:Root ("OSDCloud\Logs\" + $env:COMPUTERNAME); New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item "$Logs\*.log" $d -Force -ErrorAction SilentlyContinue } catch {} } }
 
+# --- Wi-Fi al primo avvio (SYSTEM, prima del logon) -------------------------------------------
+# Connette il sistema installato alla rete Wi-Fi del progetto, cosi' internet e' pronto per script,
+# passi e app. Non blocca mai il deploy: se il Wi-Fi non c'e' o non si connette, il progetto continua
+# (al logon sara' la finestra delle app a chiedere la connessione). Tutte le eccezioni gestite.
+function Test-StudioNetUp {
+    try { [bool](Get-NetConnectionProfile -ErrorAction Stop | Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' }) } catch { $false }
+}
+# Genera il profilo WLAN (XML) da SSID/password/sicurezza: WPA2, WPA3 (SAE) o rete aperta
+function New-StudioWifiProfile([string]$Ssid, [string]$Password, [string]$Security) {
+    $auth = switch ($Security) { 'WPA3' { 'SAE' } 'Open' { 'none' } default { 'WPA2PSK' } }
+    $enc = if ($Security -eq 'Open') { 'none' } else { 'AES' }
+    $eSsid = [System.Security.SecurityElement]::Escape($Ssid)
+    $ePass = [System.Security.SecurityElement]::Escape($Password)
+    $hex = [System.BitConverter]::ToString([System.Text.Encoding]::UTF8.GetBytes($Ssid)).Replace('-', '')
+    $key = if ($Security -eq 'Open') { '' } else { "    <sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>$ePass</keyMaterial></sharedKey>" }
+    @"
+<?xml version="1.0"?>
+<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">
+  <name>$eSsid</name>
+  <SSIDConfig><SSID><hex>$hex</hex><name>$eSsid</name></SSID></SSIDConfig>
+  <connectionType>ESS</connectionType>
+  <connectionMode>auto</connectionMode>
+  <MSM><security>
+    <authEncryption><authentication>$auth</authentication><encryption>$enc</encryption><useOneX>false</useOneX></authEncryption>
+$key
+  </security></MSM>
+</WLANProfile>
+"@
+}
+function Connect-StudioWiFi {
+    try {
+        $wifi = if ($Deploy -and $Deploy.Rules) { $Deploy.Rules.WiFi } else { $null }
+        if ($wifi -and $wifi.PSObject.Properties['AutoConnect'] -and -not $wifi.AutoConnect) { Write-Host 'WiFi: connessione automatica disattivata dal progetto.'; return }
+        if (Test-StudioNetUp) { Write-Host 'WiFi: gia connesso a internet (cavo o Wi-Fi), salto.'; return }
+        $ssid = if ($wifi) { ([string]$wifi.SSID).Trim() } else { '' }
+        $pass = if ($wifi) { [string]$wifi.Password } else { '' }
+        $sec = if ($wifi -and $wifi.Security) { [string]$wifi.Security } else { 'WPA2' }
+        if (-not $ssid) {
+            # Nessun SSID nel progetto: provo a connettermi a un profilo gia presente sul PC
+            try { $ssid = @(netsh wlan show profiles 2>$null | Select-String ':\s+\S' | ForEach-Object { ($_ -split ':', 2)[1].Trim() } | Where-Object { $_ } | Select-Object -First 1) } catch { $ssid = '' }
+            if (-not $ssid) { Write-Host 'WiFi: nessun SSID nel progetto e nessun profilo sul PC, salto (il deploy continua).'; return }
+            Write-Host "WiFi: nessun SSID nel progetto, uso il profilo esistente '$ssid'."
+        }
+        else {
+            # Creo il profilo dal SSID/password del progetto e lo importo
+            $tmp = Join-Path $env:TEMP 'StudioWiFi.xml'
+            try {
+                [System.IO.File]::WriteAllText($tmp, (New-StudioWifiProfile $ssid $pass $sec), (New-Object System.Text.UTF8Encoding($true)))
+                netsh wlan add profile "filename=$tmp" 2>$null | Out-Null
+                Write-Host "WiFi: profilo '$ssid' ($sec) importato."
+            }
+            catch { Write-Host "WiFi: import profilo fallito: $($_.Exception.Message)" }
+            finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+        }
+        # Connessione con tentativi: la rete puo non essere pronta subito dopo l'avvio
+        for ($i = 1; $i -le 4; $i++) {
+            try { netsh wlan connect "name=$ssid" 2>$null | Out-Null } catch { }
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($sw.Elapsed.TotalSeconds -lt 15) {
+                if (Test-StudioNetUp) { Write-Host "WiFi: connesso a '$ssid'."; return }
+                Start-Sleep -Seconds 2
+            }
+            Write-Host "WiFi: tentativo $i di connessione a '$ssid' non riuscito, riprovo..."
+        }
+        Write-Host "WiFi: impossibile connettersi a '$ssid' (il deploy continua senza Wi-Fi; al logon sara' la finestra delle app a chiedere la connessione)."
+    }
+    catch { Write-Host "WiFi: $($_.Exception.Message) (il deploy continua)" }
+}
+# ---------------------------------------------------------------------------------------------
+
 try {
+    # Wi-Fi al primo avvio: internet pronto prima di script, passi e app (non blocca mai il deploy)
+    Connect-StudioWiFi
     # Script personalizzati (Config\Scripts\SetupComplete\Custom)
     # Ordine: colonna Ordine della pagina Script (numerati prima), poi per nome
     $custom = @(Get-ChildItem "$PSScriptRoot\Custom", "C:\OSDCloud\Scripts\SetupComplete\Custom" -Filter *.ps1 -ErrorAction SilentlyContinue | Sort-Object Name -Unique)

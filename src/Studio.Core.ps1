@@ -1,7 +1,7 @@
 ﻿# DeployBench - Core: modello del progetto, percorsi, prerequisiti.
 # Un "progetto" e' un workspace OSDCloud con dentro studio.json (come una deployment share MDT).
 
-$script:StudioVersion = '0.8.15'
+$script:StudioVersion = '0.8.16'
 # Versione del modulo OSD con cui questa versione di DeployBench e' stata provata: installata da 'Installa' in Prerequisiti
 $script:StudioOsdTested = '26.11.26.1'
 $script:StudioRoot    = Split-Path -Parent $PSScriptRoot
@@ -209,6 +209,9 @@ function New-StudioProjectDefault {
                 HPIADrivers = $null; HPIAFirmware = $null; HPIASoftware = $null; HPTPMUpdate = $null; HPBIOSUpdate = $null; SplashScreen = $null; SetWiFi = $null
             }
             Desktop = [ordered]@{ AskInternet = $true; InternetTimeout = 60; ProgressWindow = $true; RemoveDefaultUser0 = $true; CleanupWhenDone = $true }
+            # Wi-Fi al primo avvio del sistema installato (SYSTEM, prima del logon): internet e' pronto per app e script.
+            # SSID/password per creare il profilo; se vuoti viene usato gia' un profilo presente sul PC. Mai bloccante.
+            WiFi = [ordered]@{ AutoConnect = $true; SSID = ''; Password = ''; Security = 'WPA2' }
         }
 
         OSDCloudGUI = [ordered]@{
