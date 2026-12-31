@@ -167,7 +167,6 @@ if ($R.Deploy.SkipAutopilot -and 'SkipAutopilot' -in $Pk) { $Run.SkipAutopilot =
 if ($R.Deploy.SkipODT -and 'SkipODT' -in $Pk) { $Run.SkipODT = $true }
 if (($R.Deploy.Firmware -or $Deploy.Drivers.Firmware) -and 'Firmware' -in $Pk) { $Run.Firmware = $true }
 if ($R.Deploy.Screenshot -and 'Screenshot' -in $Pk) { $Run.Screenshot = $true }
-$NoDriverPack = [bool]$Sel.DriverFolder
 # Opzioni avanzate di OSDCloud: solo quelle impostate nel progetto (le altre restano ai valori di OSD)
 $My = [ordered]@{}
 if ($R.MyOSDCloud) { foreach ($p in $R.MyOSDCloud.PSObject.Properties) { if ($null -ne $p.Value) { $My[$p.Name] = [bool]$p.Value } } }
@@ -179,9 +178,20 @@ if ($ImageItem) {
     $My.OSImageIndex = [int]$Deploy.OS.ImageIndex; $My.ImageFileUrl = $null; $My.OSEdition = $null; $My.OSEditionId = $null
     $My.CheckSHA1 = $false; $My.ImageFileSHA1 = $null
 }
-# Cartella driver scelta nel wizard: niente driver pack del catalogo sopra (Start-OSDCloud non ha -DriverPackName,
-# Invoke-OSDCloud legge DriverPackName da MyOSDCloud)
-if ($NoDriverPack) { $My.DriverPackName = 'None' }
+# Driver pack del catalogo OSDCloud: la scelta della pagina Driver di DeployBench (Drivers.CatalogPack) decide se
+# OSDCloud abbin e scarica il pack del modello ('Auto') oppure si usano solo i driver della cartella Drivers del
+# progetto (selezionata nel wizard, integrata con DISM da questo script). Con 'Auto' ma senza internet il download
+# del pack fallirebbe (es. ftp.hp.com irraggiungibile: DNS di WinPE assente o rotto), quindi in quel caso si des-
+# eleziona il catalogo e restano i driver del progetto. Start-OSDCloud non ha -DriverPackName: Invoke-OSDCloud
+# legge DriverPackName da MyOSDCloud (non impostato = abbinamento automatico del modello).
+$CatalogPack = if ($Deploy.Drivers.PSObject.Properties['CatalogPack']) { [string]$Deploy.Drivers.CatalogPack } else { 'Auto' }
+if (-not $CatalogPack) { $CatalogPack = 'Auto' }   # progetto vecchio senza il campo
+if ($CatalogPack -eq 'Auto' -and -not (Test-StudioInternet)) {
+    Write-Host (T "Internet non disponibile: driver pack del catalogo OSDCloud saltato, resto' sui driver del progetto.") -ForegroundColor Yellow
+    $CatalogPack = 'None'
+}
+if ($CatalogPack -ne 'None') { Write-Host (T "Driver pack del catalogo OSDCloud: abbinamento automatico del modello (download se c'e' internet).") -ForegroundColor DarkGray }
+else { $My.DriverPackName = 'None' }
 # Opzioni che fanno scrivere a OSDCloud un suo unattend di Specialize al posto del nostro (nome PC, account, dominio)
 foreach ($k in 'OSDCloudUnattend', 'HPTPMUpdate', 'PauseSpecialize', 'DevMode') {
     if ($My[$k]) { Write-Host ((T "Avviso: {0} disattivato (sostituirebbe l'unattend di DeployBench)") -f $k) -ForegroundColor Yellow }
@@ -348,7 +358,7 @@ if ($WinOk) {
 
 # Invoke-OSDCloud apre una sua trascrizione e non la chiude: la prima Stop chiude quella, la seconda la nostra
 for ($i = 0; $i -lt 2; $i++) { try { Stop-Transcript | Out-Null } catch {} }
-if ($WinOk) { Copy-Item "$Work\Start-Deploy.log" "C:\OSDCloud\Logs\" -Force -ErrorAction SilentlyContinue }
+if ($WinOk) { New-Item -ItemType Directory -Force "C:\OSDCloud\Logs" | Out-Null; Copy-Item "$Work\Start-Deploy.log" "C:\OSDCloud\Logs\" -Force -ErrorAction SilentlyContinue }
 
 # Log esterni: <chiavetta>\OSDCloudLogs\<seriale> (stessa convenzione del modulo OSDCloud)
 if ($Deploy.Media.ExternalLogs -and (Test-StudioRootWriteAllowed $Root $Deploy) -and $Root -and (Test-Path "$Root\OSDCloudLogs") -and (Test-StudioWritable $Root)) {

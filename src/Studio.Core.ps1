@@ -1,7 +1,7 @@
 ﻿# DeployBench - Core: modello del progetto, percorsi, prerequisiti.
 # Un "progetto" e' un workspace OSDCloud con dentro studio.json (come una deployment share MDT).
 
-$script:StudioVersion = '0.8.13'
+$script:StudioVersion = '0.8.15'
 # Versione del modulo OSD con cui questa versione di DeployBench e' stata provata: installata da 'Installa' in Prerequisiti
 $script:StudioOsdTested = '26.11.26.1'
 $script:StudioRoot    = Split-Path -Parent $PSScriptRoot
@@ -179,6 +179,7 @@ function New-StudioProjectDefault {
         Drivers = [ordered]@{
             DriverPacks = @()                    # @{ Name; Manufacturer; Product; Guid; ReleaseDate; Url }
             Custom = @()                         # @{ Vendor; Model; Source }
+            CatalogPack = 'Auto'                 # 'Auto' = OSDCloud abbin e scarica il driver pack dal catalogo (se c'e' internet) | 'None' = solo la cartella Drivers del progetto
             InjectInWinPE = $true                # integra i driver del modello nell'immagine subito dopo l'applicazione
             Firmware = $false
         }

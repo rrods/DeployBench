@@ -219,6 +219,9 @@ preparazione. Queste sono le pagine che si cambiano più spesso, nell'ordine del
 
 ![Driver](images/07-drivers.jpg)
 
+Con **Driver pack al deploy** decidi come vengono applicati i driver durante l'installazione: *Automatico* (OSDCloud abbin
+e scarica il driver pack del modello, se c'è internet) oppure *Disattivato* (solo la cartella Drivers del progetto).
+
 1. **Carica catalogo**: i driver pack ufficiali di Dell, HP, Lenovo e Microsoft. Scegline uno e scaricalo.
 2. **Driver per modello**: una cartella per ogni modello di PC. Vedi la [sezione 11](#11-driver-per-ogni-modello-di-pc).
 3. **Esporta i driver di questo PC**: su un PC che funziona già, esporta i suoi driver con un clic.

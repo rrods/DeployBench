@@ -520,6 +520,12 @@
             <StackPanel Margin="24,18">
               <TextBlock Style="{StaticResource PageTitle}" Text="Driver"/>
               <TextBlock Style="{StaticResource PageDesc}" Text="Driver pack dei produttori (catalogo OSDCloud) e cartelle di driver per modello. Durante il deploy il pacchetto adatto al modello viene scelto in automatico."/>
+              <DockPanel Style="{StaticResource Row}"><TextBlock Style="{StaticResource Lbl}" Text="Driver pack al deploy"/>
+                <ComboBox Tag="c:Drivers.CatalogPack" Width="470" HorizontalAlignment="Left">
+                  <ComboBoxItem Tag="Auto" Content="Automatico: OSDCloud abbin e scarica il driver pack del modello (se internet disponibile)"/>
+                  <ComboBoxItem Tag="None" Content="Disattivato: solo la cartella Drivers del progetto"/>
+                </ComboBox>
+              </DockPanel>
               <GroupBox Header="Catalogo driver pack OSDCloud">
                 <StackPanel>
                   <DockPanel Margin="0,0,0,6">

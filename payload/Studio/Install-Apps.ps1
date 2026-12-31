@@ -500,10 +500,12 @@ function Stop-BgScripts {
             if ($b.Proc.HasExited) {
                 Write-Host "Script $($b.Name): already finished, exit code: $($b.Proc.ExitCode)"
                 if ($b.Proc.ExitCode -ne 0) { $script:Failed += (T "Script {0} (codice {1})") -f $b.Name, $b.Proc.ExitCode }
+                else { $script:DoneKeys += "Script:$($b.Name)" }   # finito senza errori: al retry non si rifa
             } else {
                 & "$env:SystemRoot\System32\taskkill.exe" /PID $b.Proc.Id /T /F 2>$null | Out-Null
                 [void]$b.Proc.WaitForExit(5000)
                 Write-Host "Script $($b.Name): closed at the end of the installation"
+                $script:DoneKeys += "Script:$($b.Name)"   # chiuso a fine installazione: e' la fine prevista, si considera fatto
             }
             if (Test-Path $b.Out) { $txt = (Get-Content $b.Out -Raw -Encoding Oem -ErrorAction SilentlyContinue); if ($txt -and $txt.Trim()) { Write-Host (($txt.Trim() -split "`r?`n" | Select-Object -Last 40 | ForEach-Object { "  | $_" }) -join "`r`n") }; Remove-Item $b.Out -Force -ErrorAction SilentlyContinue }
         } catch { Write-Host "Script $($b.Name): $_" }
@@ -760,7 +762,8 @@ try {
                 $p = [System.Diagnostics.Process]::Start($psi)
                 }
                 # Non aspettare che finisca: resta attivo durante le app (es. tiene sveglio il PC). Se esce entro 3 secondi
-                # e' uno script normale o un errore: si prosegue sotto. Non va fra i "gia' fatti": a un nuovo tentativo riparte.
+                # e' uno script normale o un errore: si prosegue sotto. I background si segnano "fatti" in Stop-BgScripts
+                # quando finiscono bene (codice 0 o chiusi a fine installazione): al retry non ripartono se sono già riusciti.
                 $noWait = $false; if ($DjC -and $DjC.ScriptNoWait) { $pw = $DjC.ScriptNoWait.PSObject.Properties["Desktop/$($s.Name)"]; $noWait = [bool]($pw -and [string]$pw.Value) }
                 if ($noWait) {
                     $null = $p.Handle
@@ -834,8 +837,13 @@ try {
             }
             $copied = Copy-AppFiles $a
             if ($Failed -like (((T "Copia {0}") -f $a.Name) + '*')) { if ($copied) { Remove-Item (Join-Path $Apps $a.Folder) -Recurse -Force -ErrorAction SilentlyContinue }; Add-Overall (Get-AppWeight $a); continue }
-            $File = Get-Item -LiteralPath (Join-Path $Apps $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1
-            if (-not $File) { $File = Get-ChildItem (Join-Path $Apps $a.Check) -ErrorAction SilentlyContinue | Select-Object -First 1 }
+            # Installer da eseguire: campo Check (percorso relativo ad Apps, es. 'Bcu\bcu-setup.exe').
+            # Check vuoto o senza file corrispondente: cerca un installer nella cartella dell'app (Apps\<Folder>),
+            # altrimenti Start-Process apre la cartella in Explorer e l'app risulta installata senza installare nulla
+            $chk = ([string]$a.Check).Trim(); if (-not $chk) { $chk = [string]$a.Folder }
+            $File = Get-Item -LiteralPath (Join-Path $Apps $chk) -ErrorAction SilentlyContinue | Where-Object { $_ -isnot [System.IO.DirectoryInfo] } | Select-Object -First 1
+            if (-not $File) { $File = Get-ChildItem (Join-Path $Apps $chk) -ErrorAction SilentlyContinue | Where-Object { $_ -isnot [System.IO.DirectoryInfo] -and $_.Extension -in '.exe', '.msi', '.ps1' } | Select-Object -First 1 }
+            if (-not $File) { $File = Get-ChildItem (Join-Path $Apps ([string]$a.Folder)) -Recurse -ErrorAction SilentlyContinue | Where-Object { $_ -isnot [System.IO.DirectoryInfo] -and $_.Extension -in '.exe', '.msi', '.ps1' } | Sort-Object @{ Expression = { if ($_.BaseName -match 'setup|install') { 0 } else { 1 } } }, @{ Expression = 'Length'; Descending = $true } | Select-Object -First 1 }
             $FP   = if ($File) { $File.FullName } else { "" }
             $WD   = if ($File) { $File.DirectoryName } else { "" }
             $T    = if ($a.TimeoutMin) { [int]$a.TimeoutMin } elseif ($a.Type -eq 'office') { 90 } else { 30 }

@@ -121,6 +121,8 @@
     "Driver: {0} file .inf ({1})": "Drivers: {0} .inf files ({1})",
     "Driver: nessun file .inf nella cartella": "Drivers: no .inf files in the folder",
     "Driver: nessun pacchetto per modello selezionato": "Drivers: no model driver package selected",
+    "Internet non disponibile: driver pack del catalogo OSDCloud saltato, resto' sui driver del progetto.": "Internet not available: OSDCloud catalog driver pack skipped, staying with the project drivers.",
+    "Driver pack del catalogo OSDCloud: abbinamento automatico del modello (download se c'e' internet).": "OSDCloud catalog driver pack: automatic model matching (download if internet is available).",
     "Dominio {0}: file djoin presente per {1}": "Domain {0}: djoin file found for {1}",
     "Dominio: nessun file djoin per '{0}' in Config\\DomainJoin (il PC non verra' aggiunto al dominio)": "Domain: no djoin file for '{0}' in Config\\DomainJoin (the PC will not be joined to the domain)",
     "Dati utente: verranno salvati da {0} prima della cancellazione": "User data: will be saved from {0} before the disk is erased",

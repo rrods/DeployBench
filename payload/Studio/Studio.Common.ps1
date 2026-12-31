@@ -206,6 +206,21 @@ function Test-StudioWritable([string]$Root) {
     try { $t = Join-Path $Root (".db-write-test-" + [guid]::NewGuid().ToString('N')); [IO.File]::WriteAllText($t, ''); Remove-Item -LiteralPath $t -Force; $true } catch { $false }
 }
 
+# C'e' internet? DNS + porta 443 (come le download dei driver pack del catalogo). Il ping da solo non e' affidabile
+# (puo' essere bloccato) e una porta web aperta dice se davvero si riuscirebbe a scaricare. Funziona anche in WinPE.
+function Test-StudioInternet([int]$TimeoutMs = 3000) {
+    foreach ($h in 'www.msftconnecttest.com', 'www.microsoft.com', 'www.google.com') {
+        try { $null = [System.Net.Dns]::GetHostByName($h) } catch { continue }
+        try {
+            $c = New-Object System.Net.Sockets.TcpClient
+            $ar = $c.BeginConnect($h, 443, $null, $null)
+            if ($ar.AsyncWaitHandle.WaitOne($TimeoutMs)) { $c.EndConnect($ar); $c.Close(); return $true }
+            $c.Close()
+        } catch {}
+    }
+    return $false
+}
+
 # Volume che contiene la configurazione Studio (chiavetta). Esclude X: (RAM WinPE) e C:.
 # La configurazione puo' essere sia sulla partizione dati (NTFS) sia nel supporto di avvio (Media\OSDCloud,
 # per ISO e VM): si preferisce l'unita' che ha anche i contenuti (Apps/Drivers/OS), poi una NTFS.

@@ -218,6 +218,9 @@ These are the pages people change most, in the order of the new-project wizard.
 
 ![Drivers](images/07-drivers.jpg)
 
+With **Driver pack at deployment** you choose how drivers are applied during setup: *Automatic* (OSDCloud matches and
+downloads the model driver pack, if internet is available) or *Off* (only the project Drivers folder).
+
 1. **Load catalog**: official driver packs from Dell, HP, Lenovo and Microsoft. Pick one and download it.
 2. **Drivers per model**: one folder for each PC model. See [section 11](#11-drivers-for-each-pc-model).
 3. **Export this PC's drivers**: on a PC that already works, export its drivers in one click.
